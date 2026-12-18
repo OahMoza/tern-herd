@@ -1,121 +1,182 @@
-# AGENTS.md
+# Repository Guidelines
 
-Guide for coding agents (and people) changing this repo. Read it before editing; keep it true when
-how things work changes.
+Herd is an unofficial [Tern](https://stencil.so) plugin (block `herd.herd`) that watches and steers
+[herdr-core](https://herdr.dev) `hc` terminals and coding agents. Tern owns the view; herdr-core owns
+the terminals — closing the console or an attach split never stops an agent. Read this before editing;
+keep it true when how things work changes. `CLAUDE.md` is `@AGENTS.md`.
 
-## What this is
+## Project Overview
 
-An unofficial Tern plugin for watching and steering herdr-core (`hc`) terminals and coding agents.
-Tern owns the view; herdr-core owns the terminals. Closing the console or an attach split must not
-stop an agent.
+- **Purpose**: render `hc ls --json --all` as a parent–child terminal tree (lead + builders in git
+  worktrees) with filters, a selected-terminal card, logs on demand, activity inbox, toasts, status
+  segment, and guarded Watch/Attach/Send/Interrupt/artifact actions.
+- **Shape**: two Luau halves plus leaf modules, no dependencies, no build step. Host half polls and
+  owns state; window half renders and owns splits/dialogs.
+- **Current version**: `0.3.0` (`plugins/herd/plugin.toml:4`). Requirements: Tern 0.9.12+, `hc`
+  0.1.18+; Linux tested, macOS untested.
 
-| Path | What |
-|---|---|
-| `plugins/herd/plugin.toml` | Manifest: plugin `herd`, block `herd.herd`, release version |
-| `plugins/herd/host.luau` | Polling, tree, details, activity inbox, rendering, guarded send/interrupt |
-| `plugins/herd/window.luau` | Palette commands, key bindings, mailbox actions, splits, dialogs, status segment |
-| `plugins/herd/common.luau` | Shared constants, the single `M.HC` candidate list, quoting and links |
-| `plugins/herd/activity.luau` | Shared capped metadata ledger, transition deduplication and read state |
-| `plugins/herd/viewers.luau` | Bounded pane-id registry for read-only/writable viewers and verified host/session ownership |
-| `plugins/herd/artifacts.luau` | Validated relative artifact specs and bounded actual-mtime GNU find discovery |
-| `plugins/herd/herd.css` | Scoped responsive layout |
-| `plugins/herd/README.md` | Full behavior and limits |
-| `test/shoot.sh`, `test/bin/hc` | Isolated headless screenshot runner and fake command |
-| `test/typecheck.sh` | Pinned `luau-lsp analyze` over every `plugins/herd/*.luau` module |
-| `.github/workflows/typecheck.yml` | The only CI job: runs `test/typecheck.sh` |
-| `test/fixtures/` | Fictional `hc` replies, output and assertions |
-| `docs/screenshots/` | Reviewed, metadata-stripped screenshots used by the root README |
+## Architecture & Data Flow
 
-## Ground rules
-
-- **The plugin directory may be linked into a live Tern window.** Every save hot-reloads it.
-  Use a working copy for substantial changes and copy back only a complete change. Never experiment
-  with half-written code in the linked directory.
-- **Check every Tern API against the generated types.** Run `tern plugin types /tmp/tern-types`
-  and read its `tern.d.luau`; do not guess signatures, manifest keys or enum values. Keep generated
-  types outside the repository. The host and window halves have different APIs.
-- **Never send synthetic keys or text to a live window.** No live `tern ctl key` or `tern send`:
-  focus may be a real agent's input. Interactive automation belongs only in `test/shoot.sh` with
-  its private control socket. Restore focus with `tern focus`, not simulated keys.
-- **Never touch real `hc` terminals in tests.** Use the existing harness, not a hand-written
-  `tern serve` setup. It isolates config, state, data, cache and sockets, pins the absolute fake
-  `hc` in the copied plugin and checks the cached `hc_path` before sending any key. A fake first
-  on PATH alone is insufficient: split panes get the login environment.
-- **Keep executable resolution in one place.** `M.HC` is defined only in `common.luau`, which
-  ends with a module-level `return M`; the harness inserts its fake candidate before that return.
-  Resolve by name, `$HOME/.local/bin/hc`, `/usr/local/bin/hc`, `/usr/bin/hc`; never hardcode a user.
-- **No personal data in the repo.** No real home paths, hostnames, work sessions, customer/project
-  names, credentials or terminal output in code, fixtures, docs or screenshots. Fixtures use
-  `/home/alex`, repo `shop`, builders such as `b1-cart` and `b2-checkout`, and machine `build-box`.
-  Before committing, privacy-grep the whole staged tree and history for home paths, emails,
-  credentials, hostnames and real-work identifiers; inspect every match. `/home/alex` and the
-  public owner's copyright, repository links and GitHub noreply commit identity are intentional.
-  Open every screenshot; never publish a shot of the live window. Ignore `test/shots/`.
-- **Keep actions explicit and safe.** Watch stays `--observe`; send/interrupt require confirmation,
-  are rechecked against the current list, use argv rather than interpolated shell text and never
-  add `--force`. Interrupt only working/blocked terminals. Local git blocks must not open remote
-  paths as if they were local.
-- **Keep lifecycle and rendering boring.** One state and poll timer per live pane, retire old state
-  on reload and check liveness in callbacks. Rendering must not start processes. Reuse shared
-  helpers and the current UI patterns; no unnecessary dependencies or bundled Tern binaries/assets.
-
-## Checks
-
-Run these from the repository root before committing:
-
-```sh
-shellcheck -S warning test/shoot.sh test/bin/hc test/typecheck.sh  # when shellcheck is installed
-./test/typecheck.sh
-./test/shoot.sh demo empty error deep transitions degraded remote
-tern plugin reload herd
-tern plugin list --json
+```mermaid
+flowchart LR
+  hc["hc subprocess"] -->|"ls --json --all / get / read"| H["host.luau<br/>poll + state + render"]
+  H -->|"inert surface metadata<br/>herd_requests / herd_selection / props"| W["window.luau<br/>palette, keys, splits"]
+  W -->|"claim / ack / send / interrupt"| H
+  H -->|"argv: send / interrupt"| hc
+  H <-->|"shared bounded metadata"| A["activity.luau"]
+  W <-->|"pane-id lease registry"| V["viewers.luau"]
+  W -->|"relative specs + GNU find"| F["artifacts.luau"]
 ```
 
-Expect the harness to exit 0, Herd to be `ready` and `problems` is `[]`. `plugin list` checks
-host loading; a broken window entry may only show in Tern's log as a missing palette command.
-Check that **Open herd console** still opens/focuses it. Never send live keys to test that command.
+1. **Spawn** — `run_hc(args, timeout_ms, done)` (`host.luau:396-428`) builds an argv table from cached
+   `hc_path` else `common.M.HC`, runs `tern.process.run(argv, {timeout_ms, env={NO_COLOR="1"}}, cb)`,
+   caches `KV_HC` on success.
+2. **List** — `refresh(state)` (`host.luau:950-1005`) → `ls --json --all` (+ `--label run=…`) →
+   `parse` (`:480-526`) decodes `terminals`/`machines`/`hidden_finished` into `common.Term`
+   (`common.luau:10-23`).
+3. **Merge** — `apply` (`:901-948`) records `seen`/`observed`, calls `activity.observe`, then
+   `present`, `announce`, `sync_activity`.
+4. **Render** — `view` (`:2571-2651`) returns `{main, dock}`; the root node carries **inert** props
+   (`herd_requests`, `herd_generation`, `herd_selection`, `herd_cursor`, `herd_hc`, `herd_viewer`,
+   `herd_viewer_owner`, `herd_artifacts`, `herd_summary`) — never URLs or open effects.
+5. **Detail/logs** — `schedule_detail` debounces 200 ms → `hc get <addr> --json` (10 s age cap,
+   `DETAIL_MAX_AGE_MS`); `read_logs` runs `hc read <addr> --lines 40`, one at a time.
+6. **Window claim** — `poll_requests(cx)` (`window.luau:565-617`) sends `herd_claim=<json>` for
+   unowned requests; host grants only `owner == nil` and, for read mode, no other `viewer_owner`
+   (`host.luau:2331-2352`). On `owner == owner` the window sends `herd_ack` and dispatches.
+7. **Confirmed act** — `dispatch` (`window.luau:491-525`) → `ask_send`/`ask_interrupt` confirm →
+   `herd_send=`/`herd_interrupt=` → host `on_action` (`:2435-2456`) **rechecks against the latest
+   list** then `act` (`:1127-1158`) runs argv `{"send",address,text}` / `{"interrupt",address}`.
+8. **Viewers** — `use_viewer` (`window.luau:235-322`) builds `hc attach` with `--observe --history
+   200` for read-only Watch, no flag for writable Attach (`:220-224`); `viewers.record/find/state/
+   prune/forget` hold a bounded 64-entry pane-id registry.
 
-A UI change also needs wide and narrow screenshots from sanitized fixtures, for example
-`./test/shoot.sh --size 472x1240 demo`. Open the PNGs and inspect wrapping, selection, card layout,
-scrolling and privacy. See [test/README.md](test/README.md) for interaction scenarios. Keep published
-images under 300 KB, strip metadata and include only images the README uses.
+**Concurrency model**: one poll timer (`POLL_MS=2000`) and one state per live pane; `alive(state)`
+requires `running[pane] == state` **and** pane membership, else `retire` cancels timers. Requests
+carry `generation`/`selection`/`expires=+5000 ms`; a VM `nonce` makes ownership unique across
+replicas, `completed[id]` suppresses replay, stale ids are swept. No locks — bounded maps and
+idempotent callbacks.
 
-`test/typecheck.sh` is the static gate: it downloads luau-lsp 1.70.1 and Tern's pinned
-`tern.d.luau`, verifies both SHA-256 digests and runs `luau-lsp analyze` over every
-`plugins/herd/*.luau` module — host, window, common and any helper a feature adds — so it exits
-nonzero on any type error. It needs no Tern account or display, and `--defs
-PATH` checks against a local `tern plugin types DIR` copy instead. Keep the pins in the script and
-the docs in step when either is bumped. It reports drift in a module reaching
-Tern's API with the wrong type; lint warnings alone do not fail it.
+## Key Directories
 
-Only this static check runs in CI (`.github/workflows/typecheck.yml`). Tern is closed beta and
-account-gated with no headless renderer in CI, so the screenshot harness stays local: record the
-local Tern/hc versions, checks exercised and anything not tried; do not claim macOS support was
-tested on Linux.
+| Path | Purpose |
+|---|---|
+| `plugins/herd/` | The plugin: manifest, host half, window half, leaf modules, CSS |
+| `plugins/herd/host.luau` | Poll/tree/detail/activity/announce/render/guarded actions (2768 lines) |
+| `plugins/herd/window.luau` | Palette commands, key bindings, splits, dialogs, status segment (696) |
+| `plugins/herd/common.luau` | `M.KIND`, `Term`/`WindowRequest` types, the single `M.HC` candidate list, `M.quote` |
+| `plugins/herd/activity.luau` | Shared capped ledger, transition dedup/baselines, read state |
+| `plugins/herd/viewers.luau` | Bounded pane-id registry, host/session/pane ownership, lease expiry |
+| `plugins/herd/artifacts.luau` | Relative-spec validation and bounded actual-mtime GNU `find` |
+| `plugins/herd/herd.css` | Scoped responsive restyle of Tern's native nodes |
+| `test/` | `typecheck.sh`, `shoot.sh` harness, `actions.sh`/`actions-hook.sh`, fake `hc`, fixtures |
+| `test/fixtures/` | Fictional `hc` replies + `expect` regexes, one dir per scenario |
+| `docs/screenshots/` | Reviewed, metadata-stripped images used by the root README |
 
-## Changelog
+## Development Commands
 
-`CHANGELOG.md` follows Keep a Changelog. Every user-visible behavior change adds a line under
-`## [Unreleased]` in the same commit, under `Added`, `Changed`, `Fixed` or `Removed`. Describe what
-a user sees or does, not implementation details. Internal refactors, tests and docs-only changes
-need no entry. Keep version headings and compare links current.
+No package manager, no build. From the repo root:
 
-## Releases
+```sh
+# type-check (CI gate; downloads pinned luau-lsp 1.70.1 + tern.d.luau, verifies SHA-256)
+./test/typecheck.sh
+tern plugin types /tmp/tern-types && ./test/typecheck.sh --defs /tmp/tern-types/tern.d.luau
 
-Versions are `MAJOR.MINOR.PATCH`: new features bump MINOR, fixes bump PATCH, incompatible public
-behavior changes bump MAJOR. A release is explicit and human-approved; local preparation is not
-permission to publish.
+# install / develop against a live Tern
+tern plugin install github.com/DarkoKuzmanovic/tern-herd/plugins/herd
+tern plugin link plugins/herd      # links in place; every save hot-reloads
+tern plugin list --json            # expect version 0.3.0, status "ready", problems []
+tern plugin reload herd            # after editing a linked checkout
+tern ctl plugins run plugin.herd.open
 
-1. Set `version` in `plugins/herd/plugin.toml` to `X.Y.Z`.
-2. Turn the Unreleased entries into `## [X.Y.Z] - YYYY-MM-DD`, add an empty Unreleased section
-   above them, and update the compare/tag links at the bottom.
-3. Run the checks, inspect all shipped images and privacy-grep the final tree and history.
-   Commit as `Release vX.Y.Z`, using the repository-local GitHub noreply identity.
-4. After explicit publication approval, make an annotated tag and push the release commit/tag:
-   `git tag -a vX.Y.Z -m vX.Y.Z`, then `git push origin main vX.Y.Z`.
-5. Extract only that version's section from `CHANGELOG.md` into a notes file outside the repo,
-   excluding its heading and link definitions, then publish those notes:
-   `gh release create vX.Y.Z --title "vX.Y.Z" --notes-file /tmp/tern-herd-release-notes.md`.
+# screenshot harness (local only; needs a graphics Tern)
+./test/shoot.sh demo empty error deep transitions degraded remote
+./test/shoot.sh --size 472x1240 demo          # narrow layout
+./test/shoot.sh --keys "l" demo               # key tokens: 2, Enter, dblclick:CSS, wait:MS, sleep:MS
+./test/actions.sh                             # full action/viewer/scope/activity/artifact regression
 
-Never rewrite a pushed tag or force-push `main`. Do not add a compatibility alias for a renamed
-public interface: migrate callers and docs together.
+shellcheck -S warning test/shoot.sh test/bin/hc test/typecheck.sh   # optional
+```
+
+`tern` is closed beta and account-gated; `luau-lsp` is fetched by the script, `shellcheck` optional.
+
+## Code Conventions & Common Patterns
+
+- **`--!strict` in every module** (`plugins/herd/*.luau:1`). Annotate locals and returns; export
+  shared shapes as `export type` from `common.luau`.
+- **Module shape**: leaf modules build `local M = {}`, expose `M.*`, and end with a module-level
+  `return M` (`common.luau:80`, `activity.luau:425`, `viewers.luau:311`, `artifacts.luau:317`).
+  `host.luau`/`window.luau` are entry points: no `M`, no return.
+- **Naming**: `camelCase` functions/locals, `SCREAMING_SNAKE` constants (`POLL_MS`, `MAX_EVENTS`,
+  `CAP`), `M.` prefix for module members, `herd_` prefix for surface/mailbox props.
+- **Errors are returned, not thrown**: `(T, string?)` tuples (`viewers.find`, `artifacts.validate`,
+  `artifacts.scan`); `pcall` only around foreign APIs (`tern.kv.*`, `tern.json.decode`,
+  `tern.process.run`, `cx.git:open`). Host failures render as `Problem = {kind, text, detail?}`.
+- **Async**: `tern.process.run(argv, opts, cb)`, `tern.timer(ms, cb)`. Every process callback starts
+  with an `alive(state)` check; one state/timer per pane; no process starts in a render function.
+- **Subprocess safety**: argv tables, never interpolated shell text; the only shell-shaped command
+  uses `common.M.quote` (`common.luau:73-79`) for `hc attach`. `--force` never appears in code.
+- **Action safety**: Watch is strictly `--observe`; send/interrupt require a confirm dialog, are
+  rechecked against the latest list, and interrupt only non-`done`/`idle` live terminals
+  (`host.luau:471-476`).
+- **Path safety**: `artifacts.relative_path` rejects absolute paths, drive prefixes, `..`, multiple
+  `*`, star outside the basename; `scan` uses `-P`, single root with `-prune`, `maxdepth`, re-stats
+  parents, and 2 s / 64 KiB / 256-record bounds.
+- **CSS**: every rule is scoped by `.sf-main[data-role='herd.console']` (or `.sf-dock[data-role=
+  'herd.dock']`); no custom classes, no `@media`/`:root` — responsiveness is fluid flex. Colors use
+  Tern tokens (`--l1`, `--accent`, `rgb(from var(--accent) …)`).
+- **No dependencies**: only relative `require`s and `tern.*`/Luau stdlib; nothing bundled.
+
+## Important Files
+
+- `plugins/herd/plugin.toml` — manifest: `schema`, `id`, `name`, `version`, `description`, `icon`,
+  `host`, `window`, `styles`, `[[blocks]]`. Block kind is `<id>.<blocks.id>` = `herd.herd`
+  (`M.KIND`, `common.luau:6`); `palette = false` so the window half owns its palette entries.
+- `plugins/herd/common.luau` — the **only** definition of `M.HC` (name, then `$HOME/.local/bin/hc`,
+  `/usr/local/bin/hc`, `/usr/bin/hc`); never hardcode a user.
+- `plugins/herd/host.luau:2459` — `tern.block.define("herd", …)` with `init/title/view/key/event/
+  save`; `window.luau:143-169,456` registers `plugin.herd.open|scope|next_needs|previous_needs|
+  artifacts` and `Ctrl+Alt+Shift+H/J/U` bindings.
+- `plugins/herd/README.md` — full behavior and limits; `test/README.md` — harness scenarios.
+- `.github/workflows/typecheck.yml` — the only CI job (push to `main`, PRs).
+
+## Runtime/Tooling Preferences
+
+- **Runtime is Luau on Tern**, not Node/Bun. No `package.json`/lockfile/makefile; all entry points are
+  Bash.
+- **Required**: `tern` 0.9.12+, herdr-core `hc` 0.1.18+, Bash, Git, `jq`, GNU tools. `luau-lsp` is
+  downloaded pinned; `shellcheck` optional.
+- **Never guess Tern APIs**: generate types with `tern plugin types DIR` and read `tern.d.luau`;
+  host and window halves have different APIs. `test/typecheck.sh` verifies both SHA-256 pins.
+- **Never edit a linked plugin dir in place** — it hot-reloads on every save; use a working copy and
+  copy back a complete change.
+
+## Testing & QA
+
+- **Static gate**: `./test/typecheck.sh` runs `luau-lsp analyze --platform=standard
+  --definitions=@tern=$DEFS` over every `plugins/herd/*.luau`; nonzero only on type errors (lint
+  warnings pass). This is the sole CI job; screenshots stay local because Tern needs an account and a
+  display.
+- **Harness**: `test/shoot.sh` copies the plugin, pins the fake `hc` as the first `M.HC` candidate,
+  isolates `TERN_CONFIG_DIR`/`XDG_*`/daemon+control sockets, asserts the run's `kv.json` `hc_path`
+  equals the pinned fake, drives a private control socket, and fails if any external opener is
+  called. Scenario = directory under `test/fixtures/` containing `ls.json` (or `seq/NN.json`) and an
+  optional `expect` regex; add one with `mkdir test/fixtures/mine && cp test/fixtures/demo/ls.json
+  test/fixtures/mine/ && ./test/shoot.sh mine`.
+- **Fake `hc` protocol** (`test/bin/hc`): `--json`, `ls [--all] [--json] [--label run=X]`, `get
+  ADDR --json`, `read ADDR --lines N`, plus logged no-op `send/interrupt/attach`. Fixture files:
+  `ls.json`/`ls-all.json`, `seq/NN.json`, `get/<addr>.json|.delay|.exit|.stderr`, `read/<addr>.txt`,
+  `full.json` (root-only run discovery).
+- **Rules**: never touch real `hc` terminals or send live `tern ctl key`/`tern send`; a fake on
+  `PATH` alone is insufficient (split panes get the login environment). Ignore `test/shots/`.
+- **UI changes** also need wide and narrow shots from sanitized fixtures; open the PNGs, keep shipped
+  images <300 KB, metadata-stripped, and only those the README uses.
+- **Privacy**: no real home paths, hostnames, sessions, project names, credentials or terminal output
+  in code, fixtures, docs or screenshots. Fixtures use `/home/alex`, repo `shop`, builders
+  `b1-cart`/`b2-checkout`, machine `build-box`. Grep before committing.
+- **Changelog**: `CHANGELOG.md` follows Keep a Changelog + SemVer. Every user-visible change adds a
+  line under `## [Unreleased]` (Added/Changed/Fixed/Removed) in the same commit; internal/test/doc
+  changes need none. Releases are explicit and human-approved: bump `plugin.toml`, convert the
+  section, update compare links, run checks, commit `Release vX.Y.Z`, then tag/push and publish.
+  Never rewrite a pushed tag or force-push `main`; never add a compatibility alias for a renamed
+  public interface — migrate callers and docs together.

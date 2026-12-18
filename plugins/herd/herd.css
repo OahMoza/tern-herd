@@ -1,29 +1,448 @@
+/* Herd console — a compact operations ledger scoped to this block. */
+
 /* A region root is not a col. Give its real child a definite window-sized
    flex box; native flex then measures chrome/cards before sizing the list. */
 .sf-main[data-role='herd.console'] > .sf-col[data-role='herd.page'] {
   position: absolute;
   inset: 0;
   overflow-y: auto;
+  gap: 12px;
 }
 
-/* Four equal tiles stay on one line at the real container width. Remove
-   the stock 14ch minimum, which otherwise yields an accidental 3+1 wrap. */
-.sf-main[data-role='herd.console'] .sf-stats[data-role='herd.stats'] {
-  flex-wrap: nowrap;
-  width: 100%;
-  margin-left: 0;
-  clip-path: none;
+/* Masthead: one tight line with the app name, live pulse and metadata. */
+.sf-main[data-role='herd.console'] [data-role='herd.head'] {
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--l1);
 }
+
+.sf-main[data-role='herd.console'] [data-role='herd.head'] > .sf-text {
+  min-width: 0;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.head'] > .sf-text > span:first-child {
+  font-size: 9px;
+  vertical-align: 2px;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.head'] .sf-t-title {
+  font-weight: 620;
+  letter-spacing: -0.015em;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.head'] .sf-t-muted {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: -0.01em;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.head'] .sf-button {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 8px;
+  gap: 5px;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--t2);
+  font-size: 12px;
+  transition: background 120ms, color 120ms;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.head'] .sf-button:hover {
+  background: var(--l1);
+  color: var(--t1);
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.head'] .sf-button.on {
+  background: rgb(from var(--accent) r g b / 12%);
+  box-shadow: inset 0 0 0 1px rgb(from var(--accent) r g b / 24%);
+  color: var(--accent-ink);
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.head'] .sf-badge {
+  height: 16px;
+  padding: 0 5px;
+  font-size: 10px;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.head'] .sf-kbd.kbds {
+  opacity: 0.5;
+}
+
+.sf-main[data-role='herd.console'] .sf-kbd.kbds .kbd {
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--l1);
+  box-shadow: none;
+  font-size: 9px;
+  line-height: 14px;
+}
+
+/* Telemetry ribbon: four inline facts instead of four oversized tiles. */
+.sf-main[data-role='herd.console'] .sf-stats[data-role='herd.stats'] {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  margin: 0;
+  gap: 0;
+  clip-path: none;
+  border-bottom: 1px solid var(--l1);
+}
+
 .sf-main[data-role='herd.console'] .sf-stats[data-role='herd.stats'] > .sf-stat {
   box-sizing: border-box;
-  flex: 1 1 25%;
+  flex: 1 1 150px;
   min-width: 0;
   max-width: none;
-  padding-right: 12px;
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 14px 7px;
+  border-left: 1px solid var(--l1);
+  background: transparent;
 }
-/* The stock leading clip hid this inset and border. Without it, align the
-   first tile's box and text with the head instead of shifting the strip. */
+
 .sf-main[data-role='herd.console'] .sf-stats[data-role='herd.stats'] > .sf-stat:first-child {
   border-left: 0;
   padding-left: 0;
+}
+
+.sf-main[data-role='herd.console'] .sf-stats[data-role='herd.stats'] .sf-stat-label {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--t3);
+}
+
+.sf-main[data-role='herd.console'] .sf-stats[data-role='herd.stats'] .sf-stat-value {
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: -0.02em;
+}
+
+.sf-main[data-role='herd.console'] .sf-stats[data-role='herd.stats'] .sf-stat-sub {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: var(--t4);
+}
+
+/* Unreachable machines: an inline alert strip, not a second panel. */
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.alert'] {
+  border-radius: 8px;
+  background: rgb(from var(--warn) r g b / 7%);
+  box-shadow: inset 0 0 0 1px rgb(from var(--warn) r g b / 20%), inset 3px 0 0 var(--warn);
+}
+
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.alert'] .sf-card-head {
+  padding: 5px 12px 2px 12px;
+  border-bottom: 0;
+}
+
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.alert'] .sf-card-body {
+  padding: 0 12px 7px 34px;
+  font-size: 12px;
+}
+
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.alert'] .sf-card-ic {
+  color: var(--warn);
+}
+
+/* Filter bar: segmented tabs on the left, the view description on the right. */
+.sf-main[data-role='herd.console'] [data-role='herd.filters'] {
+  align-items: center;
+  gap: 12px;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.filters'] .sf-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--l1);
+  box-shadow: none;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.filters'] .sf-tab {
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--t3);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  transition: background 120ms, color 120ms;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.filters'] .sf-tab:hover {
+  color: var(--t1);
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.filters'] .sf-tab.on {
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--l2), 0 1px 2px rgb(0 0 0 / 8%);
+  color: var(--t1);
+  font-weight: 600;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.filters'] .sf-t-muted {
+  font-size: 11.5px;
+}
+
+/* Master and detail side by side; the detail card keeps its natural height. */
+.sf-main[data-role='herd.console'] [data-role='herd.view'] {
+  gap: 16px;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.list'] {
+  gap: 0;
+}
+
+/* Ledger table. */
+.sf-main[data-role='herd.console'] [data-role='herd.table'] .sf-tbl {
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--l1), 0 1px 2px rgb(0 0 0 / 4%);
+  overflow: hidden;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.table'] .sf-tbl-row.head {
+  background: var(--tbl-head);
+  border-bottom: 1px solid var(--l2);
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.table'] .sf-tbl-h {
+  color: var(--t3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.table'] .sf-tbl-row:not(.head) {
+  transition: background 100ms;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.table'] .sf-tbl-row:not(.head):hover {
+  background: var(--l1);
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.table'] .sf-tbl-row.sel {
+  background: rgb(from var(--accent) r g b / 11%);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.table'] .sf-tbl-row.sel:hover {
+  background: rgb(from var(--accent) r g b / 14%);
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.table'] .sf-tbl-row:not(.head) .sf-tbl-c:first-child {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  letter-spacing: -0.01em;
+}
+
+/* Selected terminal: a compact inspector pinned beside the ledger. */
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.detail'] {
+  align-self: flex-start;
+  position: sticky;
+  top: 0;
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--l1), 0 1px 2px rgb(0 0 0 / 4%);
+}
+
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.detail'] .sf-card-head {
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--l1);
+}
+
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.detail'] .sf-card-ic {
+  color: var(--t3);
+}
+
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.detail'] .sf-head > .sf-t-strong {
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: -0.01em;
+}
+
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.detail'] .sf-card-meta {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--t4);
+}
+
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.detail'] .sf-card-body {
+  gap: 10px;
+  padding: 10px 12px 12px;
+}
+
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.detail'] .sf-kv {
+  row-gap: 3px;
+}
+
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.detail'] .sf-kv-k {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--t3);
+}
+
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.detail'] .sf-kv-v {
+  font-size: 12.5px;
+}
+
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.detail'] .sf-card-end .sf-button {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.actions'] {
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--l1);
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.actions'] .sf-col {
+  gap: 5px;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.actions'] .sf-row {
+  gap: 5px;
+}
+
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.detail'] .sf-button[data-size='sm']:not([data-variant='primary']):not([data-variant='danger']) {
+  height: 22px;
+  min-height: 22px;
+  padding: 0 7px;
+  gap: 4px;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--l2);
+  color: var(--t2);
+  font-size: 11.5px;
+}
+
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.detail'] .sf-button[data-size='sm']:not([data-variant='primary']):not([data-variant='danger']):hover {
+  background: var(--l1);
+  color: var(--t1);
+}
+
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.detail'] .sf-kbd.kbds {
+  opacity: 0.45;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.danger'] {
+  justify-content: flex-start;
+}
+
+.sf-main[data-role='herd.console'] .sf-button[data-variant='danger'] {
+  box-shadow: none;
+  background: transparent;
+  color: var(--bad);
+}
+
+.sf-main[data-role='herd.console'] .sf-button[data-variant='danger']:hover {
+  background: rgb(from var(--bad) r g b / 10%);
+}
+
+/* Logs: terminal output in its own recessed well. */
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.logs'] {
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--l1), 0 1px 2px rgb(0 0 0 / 4%);
+}
+
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.logs'] .sf-card-body {
+  gap: 8px;
+  padding: 10px 12px 12px;
+}
+
+.sf-main[data-role='herd.console'] .sf-card[data-role='herd.logs'] .sf-ansi {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--code-bg);
+  box-shadow: inset 0 0 0 1px var(--l1);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Activity: an aligned transition ledger. */
+.sf-main[data-role='herd.console'] [data-role='herd.activity'] {
+  gap: 10px;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.activity'] > .sf-row:first-child .sf-t-strong {
+  font-size: 14px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.activity'] > .sf-text .sf-t-muted {
+  font-size: 11.5px;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.activity'] .sf-button {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.activity.list'] .sf-tbl {
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--l1), 0 1px 2px rgb(0 0 0 / 4%);
+  overflow: hidden;
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.activity.list'] .sf-tbl-row.head {
+  background: var(--tbl-head);
+  border-bottom: 1px solid var(--l2);
+}
+
+.sf-main[data-role='herd.console'] [data-role='herd.activity.list'] .sf-tbl-h {
+  color: var(--t3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* Dock: a quiet key legend separated from the console. */
+.sf-dock[data-role='herd.dock'] {
+  padding: 6px 2px 0;
+  border-top: 1px solid var(--l1);
+  color: var(--t3);
+  font-size: 11px;
+}
+
+.sf-dock[data-role='herd.dock'] .kbd {
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--l1);
+  box-shadow: none;
+  font-size: 9px;
+  line-height: 14px;
 }

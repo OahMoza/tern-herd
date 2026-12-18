@@ -1416,7 +1416,10 @@ local function layout(state: State, cols: number): Layout
 end
 
 local function head_view(state: State): Node
-	local spans: { Span | string } = { ui.span("Herd", "title") }
+	local c = counts(state)
+	local needs = (c.blocked or 0) + (c.error or 0)
+	local pulse = if needs > 0 then "warning" elseif (c.working or 0) > 0 then "accent" else "muted"
+	local spans: { Span | string } = { ui.span("●", pulse), ui.span(" Herd", "title") }
 	local meta = "   herdr-core · " .. (if state.run then "run " .. (state.run :: string) else "All terminals")
 	if state.loading and not state.fetched then
 		meta ..= " · loading"
@@ -1440,12 +1443,15 @@ local function head_view(state: State): Node
 			title = title,
 		})
 	end
+	local activity_control: { Node } = {
+		toggle("Activity", "history", "activity", state.inbox, "v", "Observed activity inbox; opening does not mark read"),
+	}
+	if state.unread > 0 then
+		table.insert(activity_control, ui.badge(tostring(state.unread), "accent"))
+	end
 	local controls: { Node } = {
 		button("Run…", "scope", { icon = "tag", keys = { "u" }, title = "Switch run scope" }),
-		ui.node("row", { key = "activity_control", gap = "xs", align = "center" }, {
-			toggle("Activity", "history", "activity", state.inbox, "v", "Observed activity inbox; opening does not mark read"),
-			ui.badge(tostring(state.unread), if state.unread > 0 then "accent" else "muted"),
-		}),
+		ui.node("row", { key = "activity_control", gap = "xs", align = "center" }, activity_control),
 		toggle("Finished", "history", "finished", state.finished, "h", "Show or hide finished terminal rows"),
 		toggle("Mute", "bell", "mute", state.muted, "m", "Mute status toasts"),
 		button("Refresh", "refresh", {
@@ -1457,7 +1463,7 @@ local function head_view(state: State): Node
 	}
 	-- Let the window wrap at its actual sans width: cx.cols is terminal
 	-- geometry and can describe a much wider pane on another client.
-	return ui.node("row", { key = "head", justify = "between", align = "center", gap = "md", wrap = true }, {
+	return ui.node("row", { key = "head", role = "herd.head", justify = "between", align = "center", gap = "md", wrap = true }, {
 		ui.node("text", { key = "title", spans = spans, basis = "content", max = { w = 1 } }),
 		ui.node("row", { key = "end", gap = "sm", align = "center", wrap = true,
 			basis = "content", max = { w = 1 } }, controls),
@@ -1533,6 +1539,20 @@ local function stats_view(state: State, c: Counts): Node
 	return node
 end
 
+local function description(state: State): string
+	local text = if state.filter == "needs"
+		then "Blocked or failed, waiting for you"
+		elseif state.filter == "working" then "In a turn now"
+		elseif state.filter == "done" then "Done, idle or finished"
+		else "Parents before their children"
+	local root = state.subtree
+	if root then
+		local t = state.by_addr[root]
+		text = "Under " .. (if t then short_of(t) else root) .. " · " .. text
+	end
+	return text .. " · " .. #state.rows .. " of " .. #(state.terms or {})
+end
+
 local function tabs_view(state: State, c: Counts): Node
 	local items = {}
 	for _, id in FILTERS do
@@ -1545,7 +1565,14 @@ local function tabs_view(state: State, c: Counts): Node
 		end
 		table.insert(items, { id = id, label = label })
 	end
-	return ui.node("tabs", { key = "filter", active = state.filter, items = items })
+	local bar: { Node } = { ui.node("text", { key = "about", spans = { ui.span(description(state), "muted") } }) }
+	if state.subtree then
+		table.insert(bar, button("Clear focus", "clear_focus", { variant = "quiet", keys = { "esc" } }))
+	end
+	return ui.node("row", { key = "filters", role = "herd.filters", justify = "between", align = "center", gap = "md", wrap = true }, {
+		ui.node("tabs", { key = "filter", active = state.filter, items = items }),
+		ui.node("row", { key = "meta", gap = "sm", align = "center", wrap = true }, bar),
+	})
 end
 
 -- One warning card per machine hc can't reach, with hc's reason.
@@ -1558,7 +1585,7 @@ local function machines_view(state: State): Node?
 		local meta = if m.since then "since " .. ago(m.since :: number) else nil
 		local card = ui.card({ ui.span(m.name, "strong"), ui.span("  " .. string.gsub(m.state, "_", " "), "warning") }, {
 			ui.text(ui.span(m.why, "muted")),
-		}, { key = "m" .. i, icon = "warn", tone = "warning", meta = meta })
+		}, { key = "m" .. i, role = "herd.alert", icon = "warn", tone = "warning", meta = meta })
 		table.insert(cards, card)
 	end
 	return ui.node("col", { key = "machines", gap = "sm" }, cards)
@@ -1576,20 +1603,6 @@ local function empty_text(state: State): string
 		return "Nothing" .. under .. " is done yet." .. (if state.finished then "" else "  h shows finished terminals.")
 	end
 	return "No terminals" .. under .. "."
-end
-
-local function description(state: State): string
-	local text = if state.filter == "needs"
-		then "Blocked or failed, waiting for you"
-		elseif state.filter == "working" then "In a turn now"
-		elseif state.filter == "done" then "Done, idle or finished"
-		else "Parents before their children"
-	local root = state.subtree
-	if root then
-		local t = state.by_addr[root]
-		text = "Under " .. (if t then short_of(t) else root) .. " · " .. text
-	end
-	return text .. " · " .. #state.rows .. " of " .. #(state.terms or {})
 end
 
 local function table_view(state: State, lay: Layout): Node
@@ -1647,6 +1660,7 @@ local function table_view(state: State, lay: Layout): Node
 	local node = ui.table(cols, rows, { selectable = true, selected = state.cursor, empty = empty_text(state) })
 	local p: { [string]: any } = node.p or {}
 	p.key = "table"
+	p.role = "herd.table"
 	node.p = p
 	return node
 end
@@ -1678,6 +1692,7 @@ local function table_box(state: State, lay: Layout, fill: boolean): Node
 	local n = #state.rows
 	return ui.node("scroll", {
 		key = "rows",
+		role = "herd.tablebox",
 		variant = "bar",
 		bar = "always",
 		grow = if fill then 1 else nil,
@@ -1697,13 +1712,6 @@ local function fixed(node: Node): Node
 	return node
 end
 
-local function toolbar_view(state: State): Node
-	local children: { Node } = { ui.node("text", { key = "about", spans = { ui.span(description(state), "muted") } }) }
-	if state.subtree then
-		table.insert(children, button("Clear focus", "clear_focus", { variant = "quiet", keys = { "esc" } }))
-	end
-	return ui.node("row", { key = "bar", justify = "between", align = "center", gap = "md" }, children)
-end
 
 local function selected(state: State): Term?
 	return if state.cursor then state.by_addr[state.cursor :: string] else nil
@@ -1714,7 +1722,7 @@ end
 -- facts, a line per fact and one per extra line a fact or an error breaks
 -- onto. Beside the table it is the floor of the row the two share.
 local function detail_view(state: State, wide: boolean, cols: number): (Node, number)
-	local size: { [string]: any } = { key = "detail" }
+	local size: { [string]: any } = { key = "detail", role = "herd.detail" }
 	if wide then
 		size.min = { w = CARD_MIN_CH .. "ch" }
 		size.max = { w = CARD_CH .. "ch" }
@@ -1901,9 +1909,9 @@ local function detail_view(state: State, wide: boolean, cols: number): (Node, nu
 	if #artifact_buttons > 0 then
 		table.insert(safe_rows, ui.node("row", { key = "artifacts", gap = "sm", wrap = true }, artifact_buttons))
 	end
-	table.insert(body, ui.node("col", { key = "actions", gap = "md" }, {
+	table.insert(body, ui.node("col", { key = "actions", role = "herd.actions", gap = "md" }, {
 		ui.node("col", { key = "safe", gap = "sm" }, safe_rows),
-		ui.node("row", { key = "danger", gap = "sm", justify = "end" }, {
+		ui.node("row", { key = "danger", role = "herd.danger", gap = "sm", justify = "end" }, {
 			button("Interrupt…", "interrupt", {
 				size = "sm",
 				variant = "danger",
@@ -1956,6 +1964,7 @@ local function logs_view(state: State, logs: Logs): Node
 	end
 	return ui.card({ ui.span(logs.label, "strong") }, body, {
 		key = "logs",
+		role = "herd.logs",
 		icon = "terminal",
 		meta = meta,
 		["end"] = "main.page.logs.end",
@@ -1983,18 +1992,32 @@ local function activity_view(state: State): Node
 	if state.activity_problem then
 		table.insert(children, ui.text(ui.span(state.activity_problem :: string, "warning")))
 	end
-	local rows: { Node } = {}
+	local cols: { Col } = {
+		{ id = "at", head = "When", mono = true, priority = 2 },
+		{ id = "status", head = "Status", priority = 5 },
+		{ id = "name", head = "Terminal", grow = 1, truncate = "end", priority = 9 },
+		{ id = "read", head = "", priority = 1 },
+	}
+	local rows: { TableRow } = {}
 	for _, event in state.activity do
 		local status = event.status .. (if event.exit_code ~= nil then " · exit " .. event.exit_code else "")
 		local name = if event.name then event.name .. " (" .. event.address .. ")" else event.address
-		table.insert(rows, ui.node("col", { key = "event_" .. event.id, role = "herd.activity.event", gap = "xs" }, {
-			ui.node("row", { key = "meta", gap = "sm", align = "center", wrap = true }, {
-				ui.text(ui.span(os.date("%Y-%m-%d %H:%M:%S", event.at), "muted mono")),
-				ui.text(ui.span(status, WORDS[event.status] or "muted")),
-				ui.badge(if event.read then "read" else "unread", if event.read then "muted" else "accent"),
-			}),
-			ui.text(ui.span(name, if event.read then "muted" else "strong")),
-		}))
+		local dot = if event.status == "blocked" or event.status == "finished" then "warning"
+			elseif event.status == "error" then "error"
+			elseif event.status == "done" then "success"
+			elseif event.status == "working" then "accent"
+			else "muted"
+		local status_cell: TextCell = { text = ui.span(status, WORDS[event.status] or "muted"), dot = dot }
+		local name_cell: TextCell = { text = ui.span(name, if event.read then "muted" else "strong") }
+		table.insert(rows, {
+			id = tostring(event.id),
+			cells = {
+				{ text = ui.span(os.date("%Y-%m-%d %H:%M:%S", event.at), "muted mono") },
+				status_cell,
+				name_cell,
+				{ badge = { text = if event.read then "read" else "unread", tone = if event.read then "muted" else "accent" } },
+			},
+		})
 	end
 	if #rows == 0 then
 		table.insert(children, ui.node("empty", { key = "empty", variant = "inline", frame = true,
@@ -2002,9 +2025,9 @@ local function activity_view(state: State): Node
 			text = if state.activity_problem then "Refresh to retry reading history."
 				else "Transitions observed while a console polls will appear here. A run includes only known scope associations." }))
 	else
-		table.insert(children, ui.node("scroll", { key = "entries", grow = 1, basis = 0,
+		table.insert(children, ui.node("scroll", { key = "entries", role = "herd.activity.list", grow = 1, basis = 0,
 			min = { h = "6lines" }, noun = "event" }, {
-			ui.node("col", { key = "events", gap = "md" }, rows),
+			ui.table(cols, rows, { empty = "No observed activity." }),
 		}))
 	end
 	return ui.node("col", { key = "activity", role = "herd.activity", gap = "md", grow = 1,
@@ -2074,7 +2097,7 @@ local function dock_view(state: State, compact: boolean): Node
 		}))
 	end
 	if not state.inbox then table.insert(lines, legend(compact)) end
-	return ui.col({ ui.lines(lines) })
+	return ui.node("col", { role = "herd.dock" }, { ui.lines(lines) })
 end
 
 local function move(state: State, to: number)
@@ -2607,18 +2630,17 @@ tern.block.define("herd", {
 			table.insert(main, fixed(tabs_view(state, c)))
 			local floor = list_floor(state)
 			local n = #state.rows
-			-- The list's natural height: the toolbar's line and the gap under
-			-- it are one row's worth, then the header and the rows.
+			-- The list's natural height: the header and the rows.
 			local natural = table_h(n + 1)
 			local list = ui.node("col", {
 				key = "list",
+				role = "herd.list",
 				gap = "sm",
 				grow = if wide or floor then 1 else nil,
 				basis = if wide or floor then 0 else "content",
 				min = if floor and not wide then { h = floor .. "lines" } else nil,
 				max = if floor and not wide then { h = natural .. "lines" } else nil,
 			}, {
-				fixed(toolbar_view(state)),
 				table_box(state, lay, floor ~= nil),
 			})
 			local card, card_lines = detail_view(state, wide, cx.cols)
@@ -2628,6 +2650,7 @@ tern.block.define("herd", {
 				local card_h = card_lines + 2
 				table.insert(main, ui.node("row", {
 					key = "view",
+					role = "herd.view",
 					gap = "lg",
 					align = "stretch",
 					grow = if floor then 1 else nil,
