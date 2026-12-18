@@ -636,8 +636,8 @@ end
 
 -- The terminals the table shows: the focused subtree (when one is), then
 -- the filter.
-local function visible(state: State): { Term }
-	local scope: { [string]: boolean }? = nil
+-- The addresses under the focused subtree, or nil for the whole scope.
+local function subtree_scope(state: State): { [string]: boolean }?
 	local root = state.subtree
 	if root and state.by_addr[root] then
 		local inside: { [string]: boolean } = {}
@@ -652,8 +652,13 @@ local function visible(state: State): { Term }
 				end
 			end
 		end
-		scope = inside
+		return inside
 	end
+	return nil
+end
+
+local function visible(state: State): { Term }
+	local scope = subtree_scope(state)
 	local out: { Term } = {}
 	local terms: { Term } = state.terms or {}
 	for _, t in terms do
@@ -784,6 +789,13 @@ local function rebuild(state: State)
 	set_cursor(state, if row then row.t.address else nil, if row then i else 0)
 end
 
+-- A list is stale when the last poll failed or the last good answer is older
+-- than two polls. Nothing may claim "no news" on it.
+local function list_stale(state: State): boolean
+	return state.problem ~= nil
+		or (state.fetched ~= nil and os.time() - (state.fetched :: number) > 2 * POLL_MS / 1000)
+end
+
 -- Navigate the complete current-scope tree, not a filtered or focused view.
 -- Opening a console queues only the latest direction for its normal first list.
 local function next_needs(state: State, step: number): boolean
@@ -800,8 +812,7 @@ local function next_needs(state: State, step: number): boolean
 	for i, row in ordered do
 		if row.t.address == state.cursor then at = i; break end
 	end
-	local fetched = state.fetched
-	local stale = state.problem ~= nil or (fetched ~= nil and os.time() - fetched > 2 * POLL_MS / 1000)
+	local stale = list_stale(state)
 	for offset = 1, #ordered do
 		local row = ordered[(at - 1 + step * offset) % #ordered + 1]
 		if matches("needs", row.t) then
@@ -890,6 +901,21 @@ local function present(state: State)
 	end
 	state.terms, state.by_addr, state.kids = terms, by, kids
 	state.hidden = hidden
+	-- The first list decides where a console with no chosen filter opens: on
+	-- what needs the person, or on everything when nothing does. Scoped like
+	-- the table, so a focused subtree is judged by its own terminals.
+	if state.open_filter then
+		state.open_filter = false
+		local scope = subtree_scope(state)
+		local needs = false
+		for _, t in terms do
+			if (scope == nil or scope[t.address]) and matches(OPEN_FILTER, t) then
+				needs = true
+				break
+			end
+		end
+		state.filter = if needs then OPEN_FILTER else OPEN_FALLBACK
+	end
 	local root = state.subtree
 	if root and not by[root] then
 		state.subtree = nil
@@ -906,17 +932,6 @@ local function present(state: State)
 end
 
 local function apply(state: State, terms: { Term }, machines: { Machine }, remotes: number, request_at: number)
-	if state.open_filter then
-		state.open_filter = false
-		local needs = false
-		for _, t in terms do
-			if matches(OPEN_FILTER, t) then
-				needs = true
-				break
-			end
-		end
-		state.filter = if needs then OPEN_FILTER else OPEN_FALLBACK
-	end
 	local now = os.time()
 	local seen: { [string]: Seen } = {}
 	for _, t in terms do
@@ -1553,7 +1568,8 @@ local function empty_text(state: State): string
 	local f = state.filter
 	local under = if state.subtree then " under " .. (state.subtree :: string) else ""
 	if f == "needs" then
-		return "Nothing" .. under .. " needs you right now."
+		return "Nothing" .. under .. " needs you right now"
+			.. (if list_stale(state) then " in the cached list; it may be out of date." else ".")
 	elseif f == "working" then
 		return "No terminal" .. under .. " is working."
 	elseif f == "done" then
@@ -1706,7 +1722,7 @@ local function detail_view(state: State, wide: boolean, cols: number): (Node, nu
 	local t = selected(state)
 	if not t then
 		return ui.card("No terminal selected", {
-			ui.text(ui.span("Select a terminal to see its model, parent and worktree.", "muted")),
+			ui.text(ui.span("Select a terminal to see its status and worktree.", "muted")),
 		}, size), 3
 	end
 	local term: Term = t
@@ -2490,7 +2506,7 @@ tern.block.define("herd", {
 		local artifact_specs = artifacts.config()
 		remember_scope(run)
 		local saved_filter = str(s.filter)
-	local filter = if saved_filter and FILTER_LABEL[saved_filter] then saved_filter else nil
+		local filter = if saved_filter and FILTER_LABEL[saved_filter] then saved_filter else nil
 		local state: State = {
 			cx = cx,
 			run = run,

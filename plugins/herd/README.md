@@ -57,9 +57,11 @@ Views):
   had a filter chosen opens on **Needs you** when anything in the current
   scope is blocked or errored, and on **All** when nothing is; a filter the
   person picks is saved and restored on reload, so the opening choice is only
-  for a first look. Needs you with nothing to show says so in one muted line
-  instead of an empty table; a stale list keeps the marker rather than
-  claiming nothing needs attention.
+  for a first look. These are two different first screens: when nothing needs
+  you the console opens on **All**, and the good-news line below appears only
+  once Needs you is chosen. That line is one muted sentence instead of an
+  empty table, and on a stale list it says the cached list may be out of date
+  rather than claiming nothing needs attention.
 - **The table**, full width, parents before their children with `├─ └─ │`
   connectors. Within a filter the tree is built from what the filter shows:
   a terminal whose parent is filtered out becomes a root.
@@ -209,7 +211,7 @@ focuses the block.
 | --- | --- |
 | ↑ ↓ / k j, Home End / g G, PgUp PgDn | move the selection |
 | ] / [ | select next / previous blocked or errored terminal in the current run scope |
-| 1 2 3 4, Tab ⇧Tab | filter: All, Needs you, Working, Done |
+| 1 2 3 4, Tab ⇧Tab | filter: All, Needs you, Working, Done; a console with no chosen filter opens on Needs you when something does |
 | u | choose All terminals or a remembered/typed run label without reopening |
 | Enter / o (or double-click a row) | focus the existing read-only Watch viewer, or open `hc attach --observe --history 200 <t>` to the right; unpark it if hidden. Nothing you type reaches the agent and the terminal isn't resized |
 | a | attach: always open a new writable `hc attach <t>` split, to type into it |

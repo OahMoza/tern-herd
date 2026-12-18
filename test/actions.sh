@@ -28,6 +28,7 @@ for action in needs-cycle needs-filter needs-scopes needs-bindings needs-focus n
 done
 run_case default-open-filter scopes
 run_case needs-empty-line
+run_case needs-stale-empty stale-empty
 run_case card-no-empty-facts demo
 for action in activity-events activity-persistence activity-shared-scopes activity-scope-order; do
   SHOOT_PHASED=1 run_case "$action" activity

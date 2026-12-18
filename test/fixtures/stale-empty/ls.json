@@ -1,0 +1,8 @@
+{
+  "hidden_finished": 0,
+  "machines": [],
+  "terminals": [
+    { "address": "t1n", "agent": "hermes", "cwd": "/home/alex/code/shop", "state": "live", "status": "working", "turn": 12, "where": "shop / 1" },
+    { "address": "t3n", "agent": "codex", "cwd": "/home/alex/code/shop/.worktrees/cart-totals", "name": "b1-cart", "parent": "t1n", "state": "live", "status": "working", "turn": 1, "where": "shop / 1" }
+  ]
+}

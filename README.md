@@ -102,7 +102,7 @@ console; `[]` disables the links. Defaults are `.scratch/report.md`,
 are refused rather than interpreting their paths on this machine. See the
 [artifact guide](plugins/herd/README.md#local-artifacts) for configuration and limits.
 
-The card shows an unknown **Model** as `—`. Status ages say `for AGE (from hc)`
+The card draws a **Model** row only for a terminal that reports one. Status ages say `for AGE (from hc)`
 when hc supplies the matching status timestamp, `for AGE (seen by Herd)` for a
 change observed between polls, or `age unknown` when neither source is available.
 

@@ -342,7 +342,8 @@ pane-id registry and native layout APIs:
   `No Watch viewer for spam-192 (t44). Open Watch first.` in the dock, without moving
   that writable pane, adding panes or attaching again. A changed notice between
   keys proves both refusals independently. A later Watch opens separately.
-  The actual selected card must show unknown `Model` as `—` and `age unknown`.
+  The actual selected card must omit a `Model` row for a terminal that reports
+  none, and show `age unknown`.
 - `viewer-reporter`: an actual Watch establishes `herd_viewer_owner`. Matching
   generation/selection/address/hc reports, claims and notices from a different
   owner must not erase its controls or replace the dock notice. Continuous
@@ -495,8 +496,8 @@ never changes during a test.
   native status segment visible after the last active terminal disappears.
   Selected-card text also distinguishes hc's matching `status_ms` as
   `for AGE (from hc)` from the subsequent blocked change as
-  `for AGE (seen by Herd)`; unknown Model is `—`. These assertions read actual
-  native card text, not diagnostic metadata.
+  `for AGE (seen by Herd)`; a terminal that reports no model has no Model row.
+  These assertions read actual native card text, not diagnostic metadata.
 - `activity-persistence` explicitly marks read, observes another event, and
   reloads the production plugin to assert the same IDs/read markers remain.
   It inspects only the private persisted ledger for forbidden terminal

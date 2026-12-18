@@ -205,7 +205,9 @@ card_words() {
     def nodes: ., (.children[]? | nodes);
     [.tree[]? | nodes
       | select((.class? // "" | split(" ")) | index("sf-card"))
-      | select(any(nodes; .class? == "sf-card-meta" and .text? == $address))
+      | select(any(nodes; .class? == "sf-card-meta" and .text? == $address)
+        or any(nodes; .class? == "sf-card-head"
+          and any(nodes; .class? == "sf-t-strong" and .text? == $address)))
       | [nodes | .text? | select(type == "string")] | join(" ")
     ] | join(" ") | gsub("[[:space:]]+"; " ")
   '
@@ -223,6 +225,13 @@ wait_card_words() {
   done
   echo "selected card wording did not settle: $1 $2; ${words:-}" >&2
   return 1
+}
+
+# The label of the selected filter tab, read from the rendered tree rather than
+# from internal state.
+active_filter_tab() {
+  ctl tree | jq -r '[.. | objects | select((.class? // "") | contains("sf-tab"))
+    | select(.["aria-selected"]? == "true") | (.text? // "")] | join(" ")'
 }
 
 # Viewer tests always send native keys to the console, never to a viewer's
@@ -1634,6 +1643,10 @@ case "$ACTION_CASE" in
     # First open with no saved filter: with blocked and errored terminals in
     # scope, the console lands on Needs you and the working row is not listed.
     wait_scope "" 1 1 1
+    [ "$(active_filter_tab)" = "Needs you" ] || {
+      echo "default open filter: the active tab is '$(active_filter_tab)', not Needs you" >&2
+      exit 1
+    }
     tree=$(ctl tree)
     rows=$(printf '%s\n' "$tree" | jq -r '.. | objects | select((.class? // "" | split(" ")) | index("sf-tbl-row")) | .. | objects | .text? // empty')
     [[ "$rows" = *b2-checkout* && "$rows" = *b3-review* && "$rows" != *b1-cart* ]] || {
@@ -1651,38 +1664,59 @@ case "$ACTION_CASE" in
   needs-empty-line)
     # Nothing needs you in this fixture, so first open stays on All.
     wait_text 'spam-192'
-    [[ "$(ctl tree)" != *'Nothing needs you right now'* ]] || {
-      echo 'the All view showed the Needs you empty line' >&2
+    [ "$(active_filter_tab)" = "All" ] || {
+      echo "the fallback tab is '$(active_filter_tab)', not All" >&2
       exit 1
     }
     # Choosing Needs you says so in one line and does not trap the person.
     ctl key 2 >/dev/null
-    wait_text 'Nothing needs you right now'
+    wait_text 'Nothing needs you right now.'
+    [ "$(active_filter_tab)" = "Needs you" ] || {
+      echo "the empty Needs you view left the tab '$(active_filter_tab)'" >&2
+      exit 1
+    }
     ctl key 1 >/dev/null
     wait_text 'spam-192'
     echo 'needs empty: All is the fallback when nothing needs you; Needs you says so in one line and returns'
+    ;;
+  needs-stale-empty)
+    # A console whose hc stops answering keeps its last good rows and says the
+    # list is stale rather than claiming nothing needs attention.
+    wait_text 'b1-cart'
+    for _ in {1..40}; do
+      pump
+      ctl tree | grep -q 'stale,' && break
+    done
+    ctl tree | grep -q 'stale,' || { echo 'the head never reported a stale list' >&2; exit 1; }
+    ctl key 2 >/dev/null
+    wait_text 'Nothing needs you right now in the cached list; it may be out of date.'
+    [ "$(active_filter_tab)" = "Needs you" ] || {
+      echo "the stale empty Needs you view left the tab '$(active_filter_tab)'" >&2
+      exit 1
+    }
+    echo 'needs stale: a failing hc keeps the cached list and says so instead of claiming no news'
     ;;
   card-no-empty-facts)
     ctl key 1 >/dev/null
     ctl key Home >/dev/null
     wait_cursor t1n
-    tree=$(ctl tree)
-    [[ "$tree" != *'"text":"Model"'* && "$tree" != *'"text":"Parent"'* ]] || {
+    wait_card_words t1n 'Status'
+    [[ "$(card_words t1n)" != *'Model'* && "$(card_words t1n)" != *'Parent'* ]] || {
       echo 'card still draws an empty Model or Parent row for the lead' >&2
-      printf '%s\n' "$tree" >&2
+      printf '%s\n' "$(card_words t1n)" >&2
       exit 1
     }
-    [[ "$tree" = *'Children'* && "$tree" = *'Worktree'* ]] || {
+    [[ "$(card_words t1n)" = *'Children'* && "$(card_words t1n)" = *'Worktree'* ]] || {
       echo 'card dropped a fact it should keep' >&2
-      printf '%s\n' "$tree" >&2
+      printf '%s\n' "$(card_words t1n)" >&2
       exit 1
     }
     ctl key j >/dev/null
     wait_cursor t3n
-    tree=$(ctl tree)
-    [[ "$tree" = *'"text":"Parent"'* && "$tree" = *'"text":"Model"'* ]] || {
+    wait_card_words t3n 'Status'
+    [[ "$(card_words t3n)" = *'Parent'* && "$(card_words t3n)" = *'Model'* ]] || {
       echo 'card dropped a real parent or model' >&2
-      printf '%s\n' "$tree" >&2
+      printf '%s\n' "$(card_words t3n)" >&2
       exit 1
     }
     echo 'card facts: an unknown model and a missing parent are not drawn; real ones are'
