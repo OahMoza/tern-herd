@@ -7,6 +7,8 @@ in the same commit; see [AGENTS.md](AGENTS.md#releases).
 
 ## [Unreleased]
 
+- A first look at the console opens on **Needs you** when anything in the current run scope is blocked or errored, and on **All** when nothing is; a filter the person picks is still saved and restored.
+- The selected-terminal card no longer draws rows for a model the program did not report, a parent the terminal does not have, or a child count of zero, so the table keeps that height.
 ## [0.3.0] - 2026-11-05
 
 ### Added

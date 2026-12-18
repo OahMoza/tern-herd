@@ -825,8 +825,11 @@ case "$ACTION_CASE" in
   viewer-missing)
     viewer_initialize
     viewer_controls none ''
-    wait_card_words t44 'Model —'
     wait_card_words t44 'age unknown'
+    [[ "$(card_words t44)" != *'Model'* ]] || {
+      echo 'card still draws a Model row for a terminal that reports none' >&2
+      exit 1
+    }
     viewer_new a viewer_write
     viewer_counts 0 1
     viewer_controls none ''
@@ -956,8 +959,11 @@ case "$ACTION_CASE" in
     ;;
   activity-events)
     activity_baseline
-    wait_card_words t71 'Model —'
     wait_card_words t71 'for .+ \(from hc\)'
+    [[ "$(card_words t71)" != *'Model'* ]] || {
+      echo 'card still draws a Model row for a terminal that reports none' >&2
+      exit 1
+    }
     activity_phase 02
     wait_activity 3 3
     wait_card_words t71 'for .+ \(seen by Herd\)'
@@ -1186,6 +1192,10 @@ case "$ACTION_CASE" in
     ;;
   needs-cycle)
     wait_scope "" 1 1 1
+    # These cases walk the All rows; the console's own default is Needs you.
+    # Switching the filter keeps the selection, so jump to the first row.
+    ctl key 1 >/dev/null
+    ctl key Home >/dev/null
     wait_cursor t61
     # The console keys must take the production BlockDef.key path.
     ctl key ']' >/dev/null
@@ -1204,6 +1214,8 @@ case "$ACTION_CASE" in
     echo 'needs cycle: console brackets and both palette actions cycle blocked/error in both directions with wrap'
     ;;
   needs-filter)
+    ctl key 1 >/dev/null
+    ctl key Home >/dev/null
     wait_cursor t61
     ctl key 3 >/dev/null
     ctl key f >/dev/null
@@ -1270,7 +1282,14 @@ case "$ACTION_CASE" in
     ;;
   needs-focus)
     # Two consoles make choosing the first enumerated pane insufficient.
+    # Both start on the All rows: the console's own default is Needs you.
+    ctl key 1 >/dev/null
+    ctl key Home >/dev/null
     check_lua "${probe}needs_primary = p; needs_second = cx:new_block('herd.herd', nil, 'beside'); assert(needs_second)"
+    check_lua "cx.layout:focus(needs_second)"
+    ctl key 1 >/dev/null
+    ctl key Home >/dev/null
+    check_lua "cx.layout:focus(needs_primary)"
     for _ in {1..40}; do
       pump
       if check_lua "local r = cx.session:surface(needs_second,{root='main',depth=0,nodes=1}).main; assert(r.p.herd_cursor == 't61')" >/dev/null 2>&1; then break; fi
@@ -1318,6 +1337,7 @@ case "$ACTION_CASE" in
     else
       scope_event cart
       check_lua "${probe}assert(root.p.herd_scope == 'cart')"
+      ctl key 1 >/dev/null
       touch "$T/state/ls.release"
       wait_scope cart 1 0 0
       wait_cursor t61
@@ -1383,6 +1403,8 @@ case "$ACTION_CASE" in
     ctl plugins run plugin.herd.scope >/dev/null
     type_scope cart
     wait_scope cart 1 0 0
+    ctl key 1 >/dev/null
+    ctl key Home >/dev/null
     wait_cursor t61
     scope_rows cart
     discovery_before=$(grep -c '^--json$' "$T/state/invocations.log" || true)
@@ -1403,6 +1425,8 @@ case "$ACTION_CASE" in
     ;;
   scope-discovery)
     wait_scope "" 1 1 1
+    ctl key 1 >/dev/null
+    ctl key Home >/dev/null
     scope_rows all
     if grep -q '^--json$' "$T/state/invocations.log"; then
       echo 'run discovery happened without a picker request' >&2
@@ -1412,12 +1436,15 @@ case "$ACTION_CASE" in
     wait_text 'Choose Herd run scope'
     wait_text 'Run checkout'
     # Checkout is not the selected row: its label must come from the one
-    # full-list request, never an all-row get sweep.
+    # full-list request, never an all-row get sweep. The opening default and
+    # the Home selection are the only two rows that were ever selected.
     [ "$(grep -c '^--json$' "$T/state/invocations.log")" -eq 1 ]
-    if grep -qE '^get t6[23] ' "$T/state/invocations.log"; then
+    selected_gets=$(grep -E '^get t6[0-9] ' "$T/state/invocations.log" | grep -vE '^get t6[12] ' || true)
+    [ -z "$selected_gets" ] || {
       echo 'run discovery fetched unselected terminal details' >&2
+      printf '%s\n' "$selected_gets" >&2
       exit 1
-    fi
+    }
     ctl type '"Run checkout"' >/dev/null
     ctl key Enter >/dev/null
     wait_scope checkout 0 1 0
@@ -1429,32 +1456,41 @@ case "$ACTION_CASE" in
     ;;
   scope-ui)
     wait_scope "" 1 1 1
+    ctl key 1 >/dev/null
+    ctl key Home >/dev/null
     scope_rows all
     # Details are fetched for the selected row only, not every run candidate.
-    if grep -qE '^get t6[23] ' "$T/state/invocations.log"; then
+    # The opening default and the Home selection are the only selected rows.
+    unselected_gets=$(grep -E '^get t6[0-9] ' "$T/state/invocations.log" | grep -vE '^get t6[12] ' || true)
+    [ -z "$unselected_gets" ] || {
       echo 'scope enumeration fetched unselected terminal details' >&2
+      printf '%s\n' "$unselected_gets" >&2
       exit 1
-    fi
+    }
     ctl key u >/dev/null
     type_scope cart
     wait_scope cart 1 0 0
+    ctl key 1 >/dev/null
     scope_rows cart
     # The Run… head button dispatches this exact host action.
     check_lua "${probe}cx.session:event(p, {ev='action',id='main',act='scope'})"
     type_scope checkout
     wait_scope checkout 0 1 0
+    ctl key 1 >/dev/null
     scope_rows checkout
     ctl plugins run plugin.herd.scope >/dev/null
     wait_text 'Choose Herd run scope'
     ctl type '"Run cart"' >/dev/null
     ctl key Enter >/dev/null
     wait_scope cart 1 0 0
+    ctl key 1 >/dev/null
     scope_rows cart
     ctl plugins run plugin.herd.scope >/dev/null
     wait_text 'Choose Herd run scope'
     ctl type '"All terminals"' >/dev/null
     ctl key Enter >/dev/null
     wait_scope "" 1 1 1
+    ctl key 1 >/dev/null
     scope_rows all
     scope_event missing
     wait_scope missing 0 0 0
@@ -1470,6 +1506,7 @@ case "$ACTION_CASE" in
     check_lua "${probe}assert(#root.p.herd_scopes == 12); assert(root.p.herd_scopes[1] == 'run-13'); assert(not table.find(root.p.herd_scopes, 'run-1'))"
     scope_event cart
     wait_scope cart 1 0 0
+    ctl key 1 >/dev/null
     scope_rows cart
     ctl plugins fixtures >/dev/null
     wait_scope cart 1 0 0
@@ -1489,6 +1526,8 @@ case "$ACTION_CASE" in
     ;;
   scope-pending)
     # No window consumer: capture a genuine pending confirmation request.
+    ctl key 1 >/dev/null
+    ctl key Home >/dev/null
     ctl key s >/dev/null
     sleep 0.1
     check_lua "${probe}assert(#q == 1 and q[1].verb == 'send'); old_generation = q[1].generation; old_address = q[1].address; assert(old_address == 't61' and type(old_generation) == 'number')"
@@ -1506,6 +1545,8 @@ case "$ACTION_CASE" in
     echo 'scope pending: queued request cleared and old send/interrupt generation refused after return'
     ;;
   scope-confirm-finished)
+    ctl key 1 >/dev/null
+    ctl key Home >/dev/null
     ctl key s >/dev/null
     wait_text 'Prompt for b1-cart'
     ctl type '"Keep the cart target after Finished."' >/dev/null
@@ -1528,12 +1569,16 @@ case "$ACTION_CASE" in
     ;;
   scope-confirm-send|scope-confirm-interrupt)
     if [ "$ACTION_CASE" = scope-confirm-send ]; then
+      ctl key 1 >/dev/null
+      ctl key Home >/dev/null
       ctl key s >/dev/null
       wait_text 'Prompt for b1-cart'
       ctl type '"Keep the original cart target."' >/dev/null
       ctl key Enter >/dev/null
       wait_text 'Send this prompt with hc send?'
     else
+      ctl key 1 >/dev/null
+      ctl key Home >/dev/null
       ctl key x >/dev/null
       wait_text 'Press the stop key in b1-cart'
     fi
@@ -1555,6 +1600,7 @@ case "$ACTION_CASE" in
     grep -q '^get t63 ' "$T/state/invocations.log"
     scope_event cart
     wait_scope cart 1 0 0
+    ctl key 1 >/dev/null
     sleep 2.2
     wait_scope cart 1 0 0
     scope_rows cart
@@ -1583,6 +1629,63 @@ case "$ACTION_CASE" in
     done
     [ -n "$isolated" ] || { echo 'two Herd pane summaries crossed scopes' >&2; exit 1; }
     echo 'scope summary: two simultaneous Herd roots keep independent scope counts'
+    ;;
+  default-open-filter)
+    # First open with no saved filter: with blocked and errored terminals in
+    # scope, the console lands on Needs you and the working row is not listed.
+    wait_scope "" 1 1 1
+    tree=$(ctl tree)
+    rows=$(printf '%s\n' "$tree" | jq -r '.. | objects | select((.class? // "" | split(" ")) | index("sf-tbl-row")) | .. | objects | .text? // empty')
+    [[ "$rows" = *b2-checkout* && "$rows" = *b3-review* && "$rows" != *b1-cart* ]] || {
+      echo 'default open filter: Needs you rows missing or the working row listed' >&2
+      printf '%s\n' "$rows" >&2
+      exit 1
+    }
+    # A filter the person chose is kept across a reload.
+    ctl key 1 >/dev/null
+    wait_text 'b1-cart'
+    ctl plugins fixtures >/dev/null
+    wait_text 'b1-cart'
+    echo 'default open filter: lands on Needs you when something needs you; a chosen filter survives reload'
+    ;;
+  needs-empty-line)
+    # Nothing needs you in this fixture, so first open stays on All.
+    wait_text 'spam-192'
+    [[ "$(ctl tree)" != *'Nothing needs you right now'* ]] || {
+      echo 'the All view showed the Needs you empty line' >&2
+      exit 1
+    }
+    # Choosing Needs you says so in one line and does not trap the person.
+    ctl key 2 >/dev/null
+    wait_text 'Nothing needs you right now'
+    ctl key 1 >/dev/null
+    wait_text 'spam-192'
+    echo 'needs empty: All is the fallback when nothing needs you; Needs you says so in one line and returns'
+    ;;
+  card-no-empty-facts)
+    ctl key 1 >/dev/null
+    ctl key Home >/dev/null
+    wait_cursor t1n
+    tree=$(ctl tree)
+    [[ "$tree" != *'"text":"Model"'* && "$tree" != *'"text":"Parent"'* ]] || {
+      echo 'card still draws an empty Model or Parent row for the lead' >&2
+      printf '%s\n' "$tree" >&2
+      exit 1
+    }
+    [[ "$tree" = *'Children'* && "$tree" = *'Worktree'* ]] || {
+      echo 'card dropped a fact it should keep' >&2
+      printf '%s\n' "$tree" >&2
+      exit 1
+    }
+    ctl key j >/dev/null
+    wait_cursor t3n
+    tree=$(ctl tree)
+    [[ "$tree" = *'"text":"Parent"'* && "$tree" = *'"text":"Model"'* ]] || {
+      echo 'card dropped a real parent or model' >&2
+      printf '%s\n' "$tree" >&2
+      exit 1
+    }
+    echo 'card facts: an unknown model and a missing parent are not drawn; real ones are'
     ;;
   expire)
     ctl key Enter >/dev/null

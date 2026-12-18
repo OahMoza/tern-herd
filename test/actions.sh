@@ -26,6 +26,9 @@ SHOOT_NO_CONSUMER=1 run_case scope-pending scopes
 for action in needs-cycle needs-filter needs-scopes needs-bindings needs-focus needs-parked needs-open needs-loading-scope needs-no-poll; do
   run_case "$action" scopes
 done
+run_case default-open-filter scopes
+run_case needs-empty-line
+run_case card-no-empty-facts demo
 for action in activity-events activity-persistence activity-shared-scopes activity-scope-order; do
   SHOOT_PHASED=1 run_case "$action" activity
 done

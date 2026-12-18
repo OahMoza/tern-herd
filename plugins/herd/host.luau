@@ -86,6 +86,10 @@ local CARD_FIXED_H = 12
 local MIN_LOG_LINES = 6
 
 local FILTERS = { "all", "needs", "working", "done" }
+-- A console that has never had a filter chosen opens on what needs the
+-- person; when nothing does, it opens on everything rather than an empty list.
+local OPEN_FILTER = "needs"
+local OPEN_FALLBACK = "all"
 local FILTER_LABEL: { [string]: string } = {
 	all = "All",
 	needs = "Needs you",
@@ -177,6 +181,9 @@ type State = {
 	problem: Problem?,
 	timer: TimerHandle?,
 	filter: string,
+	-- No filter chosen yet: the first list decides between OPEN_FILTER and
+	-- OPEN_FALLBACK. A saved filter clears it, so a reload keeps the choice.
+	open_filter: boolean,
 	subtree: string?,
 	finished: boolean,
 	muted: boolean,
@@ -899,6 +906,17 @@ local function present(state: State)
 end
 
 local function apply(state: State, terms: { Term }, machines: { Machine }, remotes: number, request_at: number)
+	if state.open_filter then
+		state.open_filter = false
+		local needs = false
+		for _, t in terms do
+			if matches(OPEN_FILTER, t) then
+				needs = true
+				break
+			end
+		end
+		state.filter = if needs then OPEN_FILTER else OPEN_FALLBACK
+	end
 	local now = os.time()
 	local seen: { [string]: Seen } = {}
 	for _, t in terms do
@@ -1729,11 +1747,6 @@ local function detail_view(state: State, wide: boolean, cols: number): (Node, nu
 		return ui.span(if waiting then "fetching…" else missing, "muted")
 	end
 
-	local parent: Spans = ui.span("none", "muted")
-	if term.parent then
-		local p = state.by_addr[term.parent :: string]
-		parent = if p then label_of(p) else ui.span(term.parent :: string, "mono")
-	end
 	local children = #(state.kids[term.address] or {})
 
 	local function fact(label: string, value: Spans): { Spans }
@@ -1753,7 +1766,11 @@ local function detail_view(state: State, wide: boolean, cols: number): (Node, nu
 		agent = spans
 	end
 	table.insert(items, fact("Agent", agent))
-	table.insert(items, fact("Model", ui.span(if info and info.model then info.model else "—", if info and info.model then "mono" else "muted")))
+	-- A fact that says nothing about this terminal is not a row: an unknown
+	-- model, a missing parent and no children are the common case, not news.
+	if info and info.model then
+		table.insert(items, fact("Model", ui.span(info.model :: string, "mono")))
+	end
 	table.insert(items, fact("Turn", ui.span(if term.turn then tostring(term.turn) else "–", "mono")))
 	table.insert(items, fact("Started", later(if info and info.created then ago(info.created :: number) else nil, "unknown")))
 	if term.state ~= "live" or (info and info.state ~= "live") then
@@ -1775,8 +1792,14 @@ local function detail_view(state: State, wide: boolean, cols: number): (Node, nu
 		end
 		table.insert(items, fact("Exit", spans))
 	end
-	table.insert(items, fact("Parent", parent))
-	table.insert(items, fact("Children", if children > 0 then ui.span(tostring(children), "mono") else ui.span("none", "muted")))
+	if term.parent then
+		local p = state.by_addr[term.parent :: string]
+		local parent: Spans = if p then label_of(p) else ui.span(term.parent :: string, "mono")
+		table.insert(items, fact("Parent", parent))
+	end
+	if children > 0 then
+		table.insert(items, fact("Children", ui.span(tostring(children), "mono")))
+	end
 	local cwd = tilde(term.cwd)
 	-- One line when the whole path fits the value column; otherwise break
 	-- before the distinctive leaf so it isn't split at the card's edge. A
@@ -2466,7 +2489,8 @@ tern.block.define("herd", {
 		end
 		local artifact_specs = artifacts.config()
 		remember_scope(run)
-		local filter = str(s.filter)
+		local saved_filter = str(s.filter)
+	local filter = if saved_filter and FILTER_LABEL[saved_filter] then saved_filter else nil
 		local state: State = {
 			cx = cx,
 			run = run,
@@ -2488,7 +2512,8 @@ tern.block.define("herd", {
 			last_stdout = nil,
 			problem = nil,
 			timer = nil,
-			filter = if filter and FILTER_LABEL[filter] then filter else "all",
+			filter = if filter then filter else OPEN_FALLBACK,
+			open_filter = filter == nil,
 			subtree = str(s.subtree),
 			finished = s.finished == true,
 			muted = s.muted == true,

@@ -53,7 +53,13 @@ Views):
 - **Machines hc can't reach** each get a warning card with hc's reason and how
   long ago it went away.
 - **Filter tabs**: All, Needs you (blocked, error), Working, Done (done,
-  idle, finished). `1`–`4` or Tab/⇧Tab switch them.
+  idle, finished). `1`–`4` or Tab/⇧Tab switch them. A console that has never
+  had a filter chosen opens on **Needs you** when anything in the current
+  scope is blocked or errored, and on **All** when nothing is; a filter the
+  person picks is saved and restored on reload, so the opening choice is only
+  for a first look. Needs you with nothing to show says so in one muted line
+  instead of an empty table; a stale list keeps the marker rather than
+  claiming nothing needs attention.
 - **The table**, full width, parents before their children with `├─ └─ │`
   connectors. Within a filter the tree is built from what the filter shows:
   a terminal whose parent is filtered out becomes a root.
@@ -89,10 +95,13 @@ Views):
   (when hc still reports the same word), `for 3m (seen by Herd)` is a change
   this block saw between two polls, and `age unknown` is neither (never `created_ms`);
   the blocked kind; what the
-  program says, agent (and the foreground program when it differs), model
-  (from the command line's `-m`/`--model`, or `—` when unknown), turn, started (relative),
-  exit code / signal / reason once finished, parent, number of children,
-  full worktree path, where, and the `run` label. Until the first `hc get`
+  program says, agent (and the foreground program when it differs), turn,
+  started (relative), exit code / signal / reason once finished, full
+  worktree path, where, and the `run` label. Three facts appear only when
+  they say something: **Model** (from the command line's `-m`/`--model`),
+  **Parent** and **Children** (a count above zero). A terminal that reports
+  no model, a lead with no parent and a leaf with no children therefore have
+  no row for it, and the table keeps the height those rows gave back. Until the first `hc get`
   answers, the facts start with a shimmering fetching message
   (`Fetching details from build-box…`,
   without the machine for a local one) and the facts that need it read
