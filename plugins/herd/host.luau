@@ -2001,6 +2001,9 @@ local function activity_view(state: State): Node
 	for _, event in state.activity do
 		local status = event.status .. (if event.exit_code ~= nil then " · exit " .. event.exit_code else "")
 		local name = if event.name then event.name .. " (" .. event.address .. ")" else event.address
+		-- The inbox marks news, not state, so its dots differ from the list's
+		-- TONES on purpose: a finished terminal is muted in the list but worth
+		-- a warning here, and a fresh working turn is accent rather than info.
 		local dot = if event.status == "blocked" or event.status == "finished" then "warning"
 			elseif event.status == "error" then "error"
 			elseif event.status == "done" then "success"

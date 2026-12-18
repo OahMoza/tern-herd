@@ -234,6 +234,17 @@ active_filter_tab() {
     | select(.["aria-selected"]? == "true") | (.text? // "")] | join(" ")'
 }
 
+# A console with no chosen filter opens on Needs you; cases that walk the whole
+# herd select All first. Switching the filter keeps the selection, so All rows
+# also jump to the first one.
+all_filter() {
+  ctl key 1 >/dev/null
+}
+all_rows() {
+  all_filter
+  ctl key Home >/dev/null
+}
+
 # Viewer tests always send native keys to the console, never to a viewer's
 # harmless fake attach. They observe real panes/flags and the real mailbox;
 # no registry result, grant, acknowledgement or layout response is mocked.
@@ -1203,8 +1214,7 @@ case "$ACTION_CASE" in
     wait_scope "" 1 1 1
     # These cases walk the All rows; the console's own default is Needs you.
     # Switching the filter keeps the selection, so jump to the first row.
-    ctl key 1 >/dev/null
-    ctl key Home >/dev/null
+    all_rows
     wait_cursor t61
     # The console keys must take the production BlockDef.key path.
     ctl key ']' >/dev/null
@@ -1223,8 +1233,7 @@ case "$ACTION_CASE" in
     echo 'needs cycle: console brackets and both palette actions cycle blocked/error in both directions with wrap'
     ;;
   needs-filter)
-    ctl key 1 >/dev/null
-    ctl key Home >/dev/null
+    all_rows
     wait_cursor t61
     ctl key 3 >/dev/null
     ctl key f >/dev/null
@@ -1292,12 +1301,10 @@ case "$ACTION_CASE" in
   needs-focus)
     # Two consoles make choosing the first enumerated pane insufficient.
     # Both start on the All rows: the console's own default is Needs you.
-    ctl key 1 >/dev/null
-    ctl key Home >/dev/null
+    all_rows
     check_lua "${probe}needs_primary = p; needs_second = cx:new_block('herd.herd', nil, 'beside'); assert(needs_second)"
     check_lua "cx.layout:focus(needs_second)"
-    ctl key 1 >/dev/null
-    ctl key Home >/dev/null
+    all_rows
     check_lua "cx.layout:focus(needs_primary)"
     for _ in {1..40}; do
       pump
@@ -1346,7 +1353,7 @@ case "$ACTION_CASE" in
     else
       scope_event cart
       check_lua "${probe}assert(root.p.herd_scope == 'cart')"
-      ctl key 1 >/dev/null
+      all_filter
       touch "$T/state/ls.release"
       wait_scope cart 1 0 0
       wait_cursor t61
@@ -1412,8 +1419,7 @@ case "$ACTION_CASE" in
     ctl plugins run plugin.herd.scope >/dev/null
     type_scope cart
     wait_scope cart 1 0 0
-    ctl key 1 >/dev/null
-    ctl key Home >/dev/null
+    all_rows
     wait_cursor t61
     scope_rows cart
     discovery_before=$(grep -c '^--json$' "$T/state/invocations.log" || true)
@@ -1434,8 +1440,7 @@ case "$ACTION_CASE" in
     ;;
   scope-discovery)
     wait_scope "" 1 1 1
-    ctl key 1 >/dev/null
-    ctl key Home >/dev/null
+    all_rows
     scope_rows all
     if grep -q '^--json$' "$T/state/invocations.log"; then
       echo 'run discovery happened without a picker request' >&2
@@ -1465,8 +1470,7 @@ case "$ACTION_CASE" in
     ;;
   scope-ui)
     wait_scope "" 1 1 1
-    ctl key 1 >/dev/null
-    ctl key Home >/dev/null
+    all_rows
     scope_rows all
     # Details are fetched for the selected row only, not every run candidate.
     # The opening default and the Home selection are the only selected rows.
@@ -1479,27 +1483,27 @@ case "$ACTION_CASE" in
     ctl key u >/dev/null
     type_scope cart
     wait_scope cart 1 0 0
-    ctl key 1 >/dev/null
+    all_filter
     scope_rows cart
     # The Run… head button dispatches this exact host action.
     check_lua "${probe}cx.session:event(p, {ev='action',id='main',act='scope'})"
     type_scope checkout
     wait_scope checkout 0 1 0
-    ctl key 1 >/dev/null
+    all_filter
     scope_rows checkout
     ctl plugins run plugin.herd.scope >/dev/null
     wait_text 'Choose Herd run scope'
     ctl type '"Run cart"' >/dev/null
     ctl key Enter >/dev/null
     wait_scope cart 1 0 0
-    ctl key 1 >/dev/null
+    all_filter
     scope_rows cart
     ctl plugins run plugin.herd.scope >/dev/null
     wait_text 'Choose Herd run scope'
     ctl type '"All terminals"' >/dev/null
     ctl key Enter >/dev/null
     wait_scope "" 1 1 1
-    ctl key 1 >/dev/null
+    all_filter
     scope_rows all
     scope_event missing
     wait_scope missing 0 0 0
@@ -1515,7 +1519,7 @@ case "$ACTION_CASE" in
     check_lua "${probe}assert(#root.p.herd_scopes == 12); assert(root.p.herd_scopes[1] == 'run-13'); assert(not table.find(root.p.herd_scopes, 'run-1'))"
     scope_event cart
     wait_scope cart 1 0 0
-    ctl key 1 >/dev/null
+    all_filter
     scope_rows cart
     ctl plugins fixtures >/dev/null
     wait_scope cart 1 0 0
@@ -1535,8 +1539,7 @@ case "$ACTION_CASE" in
     ;;
   scope-pending)
     # No window consumer: capture a genuine pending confirmation request.
-    ctl key 1 >/dev/null
-    ctl key Home >/dev/null
+    all_rows
     ctl key s >/dev/null
     sleep 0.1
     check_lua "${probe}assert(#q == 1 and q[1].verb == 'send'); old_generation = q[1].generation; old_address = q[1].address; assert(old_address == 't61' and type(old_generation) == 'number')"
@@ -1554,8 +1557,7 @@ case "$ACTION_CASE" in
     echo 'scope pending: queued request cleared and old send/interrupt generation refused after return'
     ;;
   scope-confirm-finished)
-    ctl key 1 >/dev/null
-    ctl key Home >/dev/null
+    all_rows
     ctl key s >/dev/null
     wait_text 'Prompt for b1-cart'
     ctl type '"Keep the cart target after Finished."' >/dev/null
@@ -1578,16 +1580,14 @@ case "$ACTION_CASE" in
     ;;
   scope-confirm-send|scope-confirm-interrupt)
     if [ "$ACTION_CASE" = scope-confirm-send ]; then
-      ctl key 1 >/dev/null
-      ctl key Home >/dev/null
+      all_rows
       ctl key s >/dev/null
       wait_text 'Prompt for b1-cart'
       ctl type '"Keep the original cart target."' >/dev/null
       ctl key Enter >/dev/null
       wait_text 'Send this prompt with hc send?'
     else
-      ctl key 1 >/dev/null
-      ctl key Home >/dev/null
+      all_rows
       ctl key x >/dev/null
       wait_text 'Press the stop key in b1-cart'
     fi
@@ -1609,7 +1609,7 @@ case "$ACTION_CASE" in
     grep -q '^get t63 ' "$T/state/invocations.log"
     scope_event cart
     wait_scope cart 1 0 0
-    ctl key 1 >/dev/null
+    all_filter
     sleep 2.2
     wait_scope cart 1 0 0
     scope_rows cart
@@ -1658,7 +1658,7 @@ case "$ACTION_CASE" in
     # plugin reload is not reachable from the harness: `ctl plugins fixtures`
     # re-points the fake hc without restarting the block, so the save/init
     # restore path is not asserted here.
-    ctl key 1 >/dev/null
+    all_filter
     wait_text 'b1-cart'
     [ "$(active_filter_tab)" = "All" ] || {
       echo "the chosen filter left the tab '$(active_filter_tab)'" >&2
@@ -1701,7 +1701,7 @@ case "$ACTION_CASE" in
       echo "the empty Needs you view left the tab '$(active_filter_tab)'" >&2
       exit 1
     }
-    ctl key 1 >/dev/null
+    all_filter
     wait_text 'spam-192'
     echo 'needs empty: All is the fallback when nothing needs you; Needs you says so in one line and returns'
     ;;
@@ -1723,8 +1723,7 @@ case "$ACTION_CASE" in
     echo 'needs stale: a failing hc keeps the cached list and says so instead of claiming no news'
     ;;
   card-no-empty-facts)
-    ctl key 1 >/dev/null
-    ctl key Home >/dev/null
+    all_rows
     wait_cursor t1n
     wait_card_words t1n 'Status'
     [[ "$(card_words t1n)" != *'Model'* && "$(card_words t1n)" != *'Parent'* ]] || {
