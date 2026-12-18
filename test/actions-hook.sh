@@ -1654,12 +1654,38 @@ case "$ACTION_CASE" in
       printf '%s\n' "$rows" >&2
       exit 1
     }
-    # A filter the person chose is kept across a reload.
+    # A filter the person chose stays put across a fixture re-point. A real
+    # plugin reload is not reachable from the harness: `ctl plugins fixtures`
+    # re-points the fake hc without restarting the block, so the save/init
+    # restore path is not asserted here.
     ctl key 1 >/dev/null
     wait_text 'b1-cart'
+    [ "$(active_filter_tab)" = "All" ] || {
+      echo "the chosen filter left the tab '$(active_filter_tab)'" >&2
+      exit 1
+    }
     ctl plugins fixtures >/dev/null
     wait_text 'b1-cart'
-    echo 'default open filter: lands on Needs you when something needs you; a chosen filter survives reload'
+    [ "$(active_filter_tab)" = "All" ] || {
+      echo "the chosen filter did not survive the fixture re-point" >&2
+      exit 1
+    }
+    echo 'default open filter: lands on Needs you when something needs you; a chosen filter holds'
+    ;;
+  needs-stale-rows)
+    # A stale list keeps the last good blocked rows rather than reporting no news.
+    wait_text 'b2-checkout'
+    [ "$(active_filter_tab)" = "Needs you" ] || {
+      echo "the stale list left the tab '$(active_filter_tab)', not Needs you" >&2
+      exit 1
+    }
+    for _ in {1..40}; do
+      pump
+      ctl tree | grep -q 'stale,' && break
+    done
+    ctl tree | grep -q 'stale,' || { echo 'the head never reported a stale list' >&2; exit 1; }
+    [[ "$(ctl tree)" = *'b2-checkout'* ]] || { echo 'the last good blocked row was dropped' >&2; exit 1; }
+    echo 'needs stale rows: a failing hc keeps the last good blocked rows and marks the list stale'
     ;;
   needs-empty-line)
     # Nothing needs you in this fixture, so first open stays on All.

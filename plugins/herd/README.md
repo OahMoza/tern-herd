@@ -8,24 +8,25 @@ Requires **Tern 0.9.12 or later** and herdr-core **0.1.18 or later**. Linux is
 tested; macOS is untested.
 
 ```
-Herd   herdr-core · updated 22:42:24                     [Finished h] [Mute m] [Refresh r]
+● Herd   herdr-core · All terminals · updated 22:42:24      [Run… u] [Activity v] [Finished h] [Mute m] [Refresh r]
 
-Machines        Worktrees          Turns              Finished
-2               9                  108                21
-all connected   one per terminal   most 104 · t1n     hidden · h shows
+Machines 2          1 unreachable   Worktrees 9   1 shared   Turns 108   most 104 · t1n   Finished 21   hidden · h shows
 
- All   Needs you 1   Working   Done
-Parents before their children · 9 of 9                  ┌ b1-cart  t3n          [Watch ⏎] ┐
-Terminal              Agent    Status          Turn  Worktree │ Status working · for 14m (from hc) │
-t1n                   hermes   ● done            104 shop     │ Agent     codex              │
-├─ b1-cart  t3n       codex    ● working 14m       1 cart     │ Model     gpt-6-astra        │
-├─ b2-checkout t3p    codex    ● blocked  2m       2 checkout │ Worktree  ~/code/shop/…/cart │
-└─ gate-cart t4a      sh       –                   0 cart     │ [Attach a] [Logs l] [Send… s] │
+ All   Needs you 2   Working   Done
+Blocked or failed, waiting for you · 2 of 10                 ┌ b5-settings  t3s       [Watch ⏎]  ┐
+Terminal              Agent    Status          Turn  Worktree │ Status blocked · for 43d (from hc) │
+b5-settings t3s       codex    ● blocked  43d       1 settings │ Agent     codex               │
+b8-mobile   t3x       codex    ● blocked  12d       0 mobile   │ Model     gpt-6.1-terra        │
+                                                              │ Turn      1                    │
+                                                              │ Worktree  ~/code/shop/…/settings │
+                                                              │ [Attach a] [Logs l] [Send… s] │
                                                               │ [Worktree w] [Focus f]        │
                                                               │               [Interrupt… x] │
                                                               └───────────────────────────────┘
-↑↓ select  home/end jump  enter watch  1–4 tab filter
+↕ select  home/end jump  ⏎ watch  1–4 tab filter  [/] needs you
 ```
+The sketch shows the opening view: a console with nothing chosen opens on **Needs you**,
+lists the blocked and errored terminals, and draws the facts that exist for the selected one.
 
 ## The page
 

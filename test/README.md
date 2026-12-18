@@ -485,13 +485,16 @@ phase rather than consuming a transition early. The private copy also
 contains cart/checkout datasets for scoped observations; the source fixture
 never changes during a test.
 
-- `default-open-filter`, `needs-empty-line`, `needs-stale-empty` and
-  `card-no-empty-facts` cover the opening filter: a first look lands on Needs
-  you when blocked and errored rows exist, and the working row is not listed; a
-  filter the person chose survives a plugin reload; with nothing needing you the
-  console opens on All and Needs you says so in one line; a stale cached list
-  says it may be out of date; and the selected card omits an unreported model
-  and a missing parent while keeping a real parent, model and child count.
+- `default-open-filter`, `needs-empty-line`, `needs-stale-empty`,
+  `needs-stale-rows` and `card-no-empty-facts` cover the opening filter: a first
+  look lands on Needs you when blocked and errored rows exist, and the working
+  row is not listed; a filter the person chose holds across a fixture re-point;
+  with nothing needing you the console opens on All and Needs you says so in one
+  line; a stale cached list says it may be out of date, and a stale list that
+  still has blocked rows keeps them; and the selected card omits an unreported
+  model and a missing parent while keeping a real parent, model and child count.
+  A real plugin reload is not reachable from the harness, so the save/restore
+  path for a chosen filter is not asserted.
 | `activity-events` asserts the old finished terminal establishes a baseline
   with no event; blocked, done and a **nonselected finish with exit 7** are
   recorded even while `h` hides finished rows. A disappeared terminal never

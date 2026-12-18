@@ -26,7 +26,7 @@ See [the plugin guide](plugins/herd/README.md) for the details and limits, and [
 
 These show made-up data from the isolated test harness, never a real work session.
 
-![Herd console with a shop lead, builder tree and selected-terminal details](docs/screenshots/demo.png)
+![Herd console opened on Needs you: the blocked builders, with the selected terminal's details](docs/screenshots/demo.png)
 
 <p>
   <img src="docs/screenshots/narrow.png" alt="Narrow Herd console with wrapped controls and the details card below the terminal list" width="236">
