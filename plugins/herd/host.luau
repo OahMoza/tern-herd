@@ -74,12 +74,12 @@ local KV_GAP_CH = 2
 -- height remaining after the chrome and card have their natural heights;
 -- the four-row minimum is only a floor. Terminal-cell counts (`cx.rows`)
 -- are not sans line counts and cannot safely budget this page.
--- Only natural table extents and the minimum use lines: a native table row
--- is a line plus 6px (4/3 of one), as is the toolbar plus its small gap.
+-- Only natural table extents and the minimum use lines: a native table row is
+-- a line plus 6px (4/3 of one).
 local ROW_LINES = 4 / 3
--- The list never shrinks below the toolbar, the header and this many rows.
+-- The list never shrinks below its header and this many rows.
 local MIN_TABLE_ROWS = 4
--- The card's lines outside its facts: head row, five action rows with their
+-- The card's lines outside its facts: head row, its action rows with their
 -- gaps, and the body's padding. Beside the table the card's height (with a
 -- little slack) bounds the row the two share.
 local CARD_FIXED_H = 12
@@ -1470,10 +1470,10 @@ local function head_view(state: State): Node
 	})
 end
 
--- Facts about the run that the tabs don't already count (the tabs and the
--- toolbar carry the status counts and the total): where the terminals run,
--- how many worktrees they use, how much work the turn counters add up to,
--- and the finished terminals out of view. One pass over the list.
+-- Facts about the run that the tabs don't already count (the tabs carry the
+-- status counts and the total): where the terminals run, how many worktrees
+-- they use, how much work the turn counters add up to, and the finished
+-- terminals out of view. One pass over the list.
 local function stats_view(state: State, c: Counts): Node
 	local terms: { Term } = state.terms or {}
 	local per_cwd: { [string]: number } = {}
@@ -1671,10 +1671,9 @@ local function table_h(n: number): number
 	return math.ceil((n + 1) * ROW_LINES)
 end
 
--- How short the list (toolbar over the table box) may get, in lines: the
--- toolbar's line and the 6px under it are one row's worth, then the header
--- and MIN_TABLE_ROWS rows. Nil when the table has no more rows than that, so
--- the list keeps its natural height and never needs to shrink.
+-- How short the list (header over the table box) may get, in lines: the
+-- header and MIN_TABLE_ROWS rows. Nil when the table has no more rows than
+-- that, so the list keeps its natural height and never needs to shrink.
 local function list_floor(state: State): number?
 	if #state.rows <= MIN_TABLE_ROWS then
 		return nil
@@ -1683,7 +1682,7 @@ local function list_floor(state: State): number?
 end
 
 -- The table (or its empty state) in a box no taller than the table. With
--- `fill` the box takes the list's height left under the toolbar (see the
+-- `fill` the box takes the list's height left under the filter bar (see the
 -- view): when that is less than the table it scrolls with a persistent bar.
 -- No fade covers the selected row. The table keeps its selection in view
 -- as the cursor moves. The rows stay one table in tree

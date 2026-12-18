@@ -12,7 +12,7 @@ keep it true when how things work changes. `CLAUDE.md` is `@AGENTS.md`.
   segment, and guarded Watch/Attach/Send/Interrupt/artifact actions.
 - **Shape**: two Luau halves plus leaf modules, no dependencies, no build step. Host half polls and
   owns state; window half renders and owns splits/dialogs.
-- **Current version**: `0.3.0` (`plugins/herd/plugin.toml:4`). Requirements: Tern 0.9.12+, `hc`
+- **Current version**: `0.4.0` (`plugins/herd/plugin.toml`). Requirements: Tern 0.9.12+, `hc`
   0.1.18+; Linux tested, macOS untested.
 
 ## Architecture & Data Flow
@@ -28,28 +28,28 @@ flowchart LR
   W -->|"relative specs + GNU find"| F["artifacts.luau"]
 ```
 
-1. **Spawn** — `run_hc(args, timeout_ms, done)` (`host.luau:396-428`) builds an argv table from cached
-   `hc_path` else `common.M.HC`, runs `tern.process.run(argv, {timeout_ms, env={NO_COLOR="1"}}, cb)`,
-   caches `KV_HC` on success.
-2. **List** — `refresh(state)` (`host.luau:950-1005`) → `ls --json --all` (+ `--label run=…`) →
-   `parse` (`:480-526`) decodes `terminals`/`machines`/`hidden_finished` into `common.Term`
-   (`common.luau:10-23`).
-3. **Merge** — `apply` (`:901-948`) records `seen`/`observed`, calls `activity.observe`, then
-   `present`, `announce`, `sync_activity`.
-4. **Render** — `view` (`:2571-2651`) returns `{main, dock}`; the root node carries **inert** props
+1. **Spawn** — `run_hc(args, timeout_ms, done)` builds an argv table from cached `hc_path` else
+   `common.M.HC`, runs `tern.process.run(argv, {timeout_ms, env={NO_COLOR="1"}}, cb)`, and caches
+   `KV_HC` on success.
+2. **List** — `refresh(state)` → `ls --json --all` (+ `--label run=…`) → `parse` decodes
+   `terminals`/`machines`/`hidden_finished` into `common.Term` (`common.luau`).
+3. **Merge** — `apply` records `seen`/`observed`, calls `activity.observe`, then `present`,
+   `announce`, `sync_activity`. `present` also decides a first look's filter (`OPEN_FILTER` /
+   `OPEN_FALLBACK`, `open_filter`) and rebuilds the rows.
+4. **Render** — `view` returns `{main, dock}`; the root node carries **inert** props
    (`herd_requests`, `herd_generation`, `herd_selection`, `herd_cursor`, `herd_hc`, `herd_viewer`,
    `herd_viewer_owner`, `herd_artifacts`, `herd_summary`) — never URLs or open effects.
 5. **Detail/logs** — `schedule_detail` debounces 200 ms → `hc get <addr> --json` (10 s age cap,
    `DETAIL_MAX_AGE_MS`); `read_logs` runs `hc read <addr> --lines 40`, one at a time.
-6. **Window claim** — `poll_requests(cx)` (`window.luau:565-617`) sends `herd_claim=<json>` for
-   unowned requests; host grants only `owner == nil` and, for read mode, no other `viewer_owner`
-   (`host.luau:2331-2352`). On `owner == owner` the window sends `herd_ack` and dispatches.
-7. **Confirmed act** — `dispatch` (`window.luau:491-525`) → `ask_send`/`ask_interrupt` confirm →
-   `herd_send=`/`herd_interrupt=` → host `on_action` (`:2435-2456`) **rechecks against the latest
-   list** then `act` (`:1127-1158`) runs argv `{"send",address,text}` / `{"interrupt",address}`.
-8. **Viewers** — `use_viewer` (`window.luau:235-322`) builds `hc attach` with `--observe --history
-   200` for read-only Watch, no flag for writable Attach (`:220-224`); `viewers.record/find/state/
-   prune/forget` hold a bounded 64-entry pane-id registry.
+6. **Window claim** — `poll_requests(cx)` sends `herd_claim=<json>` for unowned requests; the host
+   grants only `owner == nil` and, for read mode, no other `viewer_owner`. On `owner == owner` the
+   window sends `herd_ack` and dispatches.
+7. **Confirmed act** — `dispatch` → `ask_send`/`ask_interrupt` confirm → `herd_send=`/
+   `herd_interrupt=` → the host `on_action` **rechecks against the latest list** then `act` runs
+   argv `{"send",address,text}` / `{"interrupt",address}`.
+8. **Viewers** — `use_viewer` builds `hc attach` with `--observe --history 200` for read-only Watch,
+   no flag for writable Attach; `viewers.record/find/state/prune/forget` hold a bounded 64-entry
+   pane-id registry.
 
 **Concurrency model**: one poll timer (`POLL_MS=2000`) and one state per live pane; `alive(state)`
 requires `running[pane] == state` **and** pane membership, else `retire` cancels timers. Requests
@@ -62,8 +62,8 @@ idempotent callbacks.
 | Path | Purpose |
 |---|---|
 | `plugins/herd/` | The plugin: manifest, host half, window half, leaf modules, CSS |
-| `plugins/herd/host.luau` | Poll/tree/detail/activity/announce/render/guarded actions (2768 lines) |
-| `plugins/herd/window.luau` | Palette commands, key bindings, splits, dialogs, status segment (696) |
+| `plugins/herd/host.luau` | Poll/tree/detail/activity/announce/render/guarded actions |
+| `plugins/herd/window.luau` | Palette commands, key bindings, splits, dialogs, status segment |
 | `plugins/herd/common.luau` | `M.KIND`, `Term`/`WindowRequest` types, the single `M.HC` candidate list, `M.quote` |
 | `plugins/herd/activity.luau` | Shared capped ledger, transition dedup/baselines, read state |
 | `plugins/herd/viewers.luau` | Bounded pane-id registry, host/session/pane ownership, lease expiry |
@@ -72,6 +72,8 @@ idempotent callbacks.
 | `test/` | `typecheck.sh`, `shoot.sh` harness, `actions.sh`/`actions-hook.sh`, fake `hc`, fixtures |
 | `test/fixtures/` | Fictional `hc` replies + `expect` regexes, one dir per scenario |
 | `docs/screenshots/` | Reviewed, metadata-stripped images used by the root README |
+| `docs/specs/` | Written specs, published here because Issues are disabled on this fork |
+| `.scratch/<feature>/issues/` | One file per ticket, numbered in dependency order |
 
 ## Development Commands
 
@@ -85,7 +87,7 @@ tern plugin types /tmp/tern-types && ./test/typecheck.sh --defs /tmp/tern-types/
 # install / develop against a live Tern
 tern plugin install github.com/DarkoKuzmanovic/tern-herd/plugins/herd
 tern plugin link plugins/herd      # links in place; every save hot-reloads
-tern plugin list --json            # expect version 0.3.0, status "ready", problems []
+tern plugin list --json            # expect the manifest version, status "ready", problems []
 tern plugin reload herd            # after editing a linked checkout
 tern ctl plugins run plugin.herd.open
 
@@ -124,7 +126,9 @@ shellcheck -S warning test/shoot.sh test/bin/hc test/typecheck.sh   # optional
   parents, and 2 s / 64 KiB / 256-record bounds.
 - **CSS**: every rule is scoped by `.sf-main[data-role='herd.console']` (or `.sf-dock[data-role=
   'herd.dock']`); no custom classes, no `@media`/`:root` — responsiveness is fluid flex. Colors use
-  Tern tokens (`--l1`, `--accent`, `rgb(from var(--accent) …)`).
+  Tern's theme tokens (`--l1`/`--l2`, `--t1`…`--t4`, `--card`, `--tbl-head`, `--accent`,
+  `--accent-ink`, `--warn`, `--bad`, `--mono`, `--code-bg`) and alpha forms such as
+  `rgb(from var(--warn) r g b / 12%)`.
 - **No dependencies**: only relative `require`s and `tern.*`/Luau stdlib; nothing bundled.
 
 ## Important Files
@@ -134,9 +138,9 @@ shellcheck -S warning test/shoot.sh test/bin/hc test/typecheck.sh   # optional
   (`M.KIND`, `common.luau:6`); `palette = false` so the window half owns its palette entries.
 - `plugins/herd/common.luau` — the **only** definition of `M.HC` (name, then `$HOME/.local/bin/hc`,
   `/usr/local/bin/hc`, `/usr/bin/hc`); never hardcode a user.
-- `plugins/herd/host.luau:2459` — `tern.block.define("herd", …)` with `init/title/view/key/event/
-  save`; `window.luau:143-169,456` registers `plugin.herd.open|scope|next_needs|previous_needs|
-  artifacts` and `Ctrl+Alt+Shift+H/J/U` bindings.
+- `plugins/herd/host.luau` — `tern.block.define("herd", …)` with `init/title/view/key/event/save`.
+- `plugins/herd/window.luau` — registers `plugin.herd.open|scope|next_needs|previous_needs|
+  artifacts` and the `Ctrl+Alt+Shift+H/J/U` bindings.
 - `plugins/herd/README.md` — full behavior and limits; `test/README.md` — harness scenarios.
 - `.github/workflows/typecheck.yml` — the only CI job (push to `main`, PRs).
 
@@ -157,10 +161,18 @@ shellcheck -S warning test/shoot.sh test/bin/hc test/typecheck.sh   # optional
   --definitions=@tern=$DEFS` over every `plugins/herd/*.luau`; nonzero only on type errors (lint
   warnings pass). This is the sole CI job; screenshots stay local because Tern needs an account and a
   display.
+- **Full local check set before committing**: `shellcheck -S warning test/shoot.sh test/bin/hc
+  test/typecheck.sh` (when installed), `./test/typecheck.sh`, `./test/shoot.sh demo empty error deep
+  transitions degraded remote`, `./test/actions.sh`, then `tern plugin reload herd` and
+  `tern plugin list --json`. Expect Herd `ready` with no `problems`. `plugin list` checks the host
+  half only, so a broken window entry may surface only as a missing palette command in Tern's log.
+- **Keep executable resolution in one place**: `M.HC` is defined only in `common.luau`, which ends
+  with a module-level `return M`; the harness inserts its fake candidate before that return. Resolve
+  by name, `$HOME/.local/bin/hc`, `/usr/local/bin/hc`, `/usr/bin/hc`; never hardcode a user.
 - **Harness**: `test/shoot.sh` copies the plugin, pins the fake `hc` as the first `M.HC` candidate,
-  isolates `TERN_CONFIG_DIR`/`XDG_*`/daemon+control sockets, asserts the run's `kv.json` `hc_path`
-  equals the pinned fake, drives a private control socket, and fails if any external opener is
-  called. Scenario = directory under `test/fixtures/` containing `ls.json` (or `seq/NN.json`) and an
+  isolates `TERN_CONFIG_DIR`/`XDG_STATE_HOME`/`XDG_DATA_HOME`/`XDG_CACHE_HOME` and the daemon and
+  control sockets, finds the run's private kv file and asserts its `hc_path` equals the pinned fake,
+  drives a private control socket, and fails if any external opener is called. Scenario = directory under `test/fixtures/` containing `ls.json` (or `seq/NN.json`) and an
   optional `expect` regex; add one with `mkdir test/fixtures/mine && cp test/fixtures/demo/ls.json
   test/fixtures/mine/ && ./test/shoot.sh mine`.
 - **Fake `hc` protocol** (`test/bin/hc`): `--json`, `ls [--all] [--json] [--label run=X]`, `get

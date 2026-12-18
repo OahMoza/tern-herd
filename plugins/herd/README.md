@@ -32,15 +32,18 @@ t1n                   hermes   ● done            104 shop     │ Agent     co
 The block opens in Tern's sans face and follows Tern's page layout (Designing
 Views):
 
-- **Head row**: the title, `herdr-core · updated HH:MM:SS` and the current
-  run label, with **Run…** (`u`), **Activity** (`v`, with an unread badge),
+- **Head row**: a status-coloured pulse dot before the title (warning when
+  something needs you, accent while work is running, muted otherwise), then
+  `herdr-core · updated HH:MM:SS` and the current run label, with **Run…** (`u`),
+  **Activity** (`v`, with an unread badge),
   **Finished** (`h`), **Mute** (`m`) and **Refresh** (`r`) controls. Run scopes
   switch in place; All terminals is the unfiltered scope. Finished only
   controls row visibility; Mute turns toasts off, not history recording.
   Subtree focus appears in the head metadata as `focus <terminal>`. When `hc ls` fails after a list
   has loaded, the meta says `stale, 40s old` in the warning tone and the last
   list stays on screen.
-- **Stats** (four tiles): facts about the run that the tabs don't already
+- **Telemetry ribbon** (four stat tiles, called "Stats" in the guide's older
+  wording): facts about the run that the tabs don't already
   count. **Machines**: this one plus the remote machines hc lists (warning
   tone and "N unreachable" when hc can't reach some). **Worktrees**: distinct
   working directories of the listed terminals ("N shared" when terminals
@@ -125,8 +128,9 @@ Views):
   terminal names/addresses, statuses and exit codes, never terminal output.
   Opening does not mark read; **Mark read**, **Clear** and **Back** are explicit
   controls. The bounded list scrolls and the head stays available.
-- **Dock**: a one-line notice (sent, interrupted, refused, left the list),
-  the refresh problem while a stale list shows, and a compact navigation
+- **Dock**: a one-line notice under a top border (sent, interrupted, refused,
+  left the list), the refresh problem while a stale list shows, and a compact
+  navigation
   legend: ↑↓ select, Home/End jump, Enter watch, 1–4/Tab filter and `[`/`]`
   previous/next needs-you. Visible action buttons show their keycaps; hidden
   viewer buttons do not remove the `p`/`d`/`z` shortcuts documented below.
@@ -149,13 +153,14 @@ letting the table hide columns on its own:
   same order, so if Tern runs short it drops Where, then Agent, then Turn).
 - The card sits beside the table (40–48ch) only when the table keeps
   Terminal, Status, Worktree, Turn and Agent next to it; otherwise it goes
-  under the table at full width.
+  under the table at full width, where it sticks to the top of the pane as
+  the table scrolls.
 - The head always keeps its action labels. Native flex wraps the actions
   below the title (and the buttons themselves if needed) at the actual
   available width; it does not use `cx.cols` to decide whether they fit.
-  The stats strip compresses into four equal-width tiles on one row, with
-  ellipsized sub-lines and full tile tooltips rather than an accidental
-  three-plus-one wrap. The strip and first tile align with the title gutter.
+  The telemetry ribbon is four equal-width tiles on one row while they fit,
+  and wraps to two rows of two below that, with ellipsized sub-lines and full
+  tile tooltips. The strip and first tile align with the title gutter.
   The keyboard legend is shorter in compact layouts.
 - The card's Worktree line estimates its value column from the card's width
   (48 cells beside the table, the pane less its padding under it) less the
@@ -388,9 +393,12 @@ unreachable or unobserved periods. The first snapshot is a baseline, not a burst
 of news; old finished terminals seen for the first time never become new events.
 Existing baselines survive reloads, so a later snapshot can reveal a changed
 state, but cannot reconstruct intervening transitions or their actual times.
-Timestamps are when the console observed the change, in local time.
+ Timestamps are when the console observed the change, in local time.
 
-The newest 100 events are shared by all consoles on this Tern host. The head
+ The inbox is a four-column table — **When**, **Status** (with its tone dot),
+ **Terminal** and a read/unread badge — replacing the earlier stacked rows.
+
+ The newest 100 events are shared by all consoles on this Tern host. The head
 badge, tab title and status segment show the current scope's unread count.
 Rows show only timestamp, name/address, status, optional exit code and read
 state. Opening or closing the inbox does not mark anything read. **Mark read**

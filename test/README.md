@@ -263,7 +263,8 @@ Shipped fixtures:
 | `transitions` | `seq/01…04`: builders working → blocked → done, one finishing (`state: finished`) |
 | `degraded` | one good list, then `hc ls` fails: the last list with the dock's warning over it |
 | `remote` | the live herd plus a terminal on another machine, `build-box/t10` (address with a `/`, agent `bash`, cwd `/home/alex`, **no status**), and `machines[]` reporting `build-box` unreachable with `why`; `t43 b9-drafts` working. Its `get` takes `get/build-box/t10.delay` 12 s then `get/build-box/t10.exit` 1 + a `cannot reach build-box` error JSON, so the selected remote row's card shows the load, then `hc get timed out after 10 s.` |
-| `activation` | fictional `spam-192` at `t44`, plus `cart #2 (review/ready)` at `build-box/t45`; action regression data, not a live terminal |
+| `activation` | fictional `spam-192` at `t44`, plus `cart #2 (review/ready)` at `build-box/t45`; action regression data, not a live terminal. Nothing is blocked or errored, so a console with no chosen filter opens on **All** |
+| `stale-empty` | two working terminals and `ls.fail-after 1`: the first list lands, then `hc ls` fails, so the Needs-you empty line has to say the cached list may be out of date |
 | `scopes` | All terminals contains `b1-cart` working, `b2-checkout` blocked and `b3-review` error; `scopes/cart/` contains only the cart builder and `scopes/checkout/` only checkout. Cart details are at the fixture root, checkout details are in its scope, and review's selected-card reply is delayed 2 s for scope-switch regression coverage |
 | `activity` | baseline `t70` already finished plus four working builders; phase 02 blocks `t71`, finishes nonselected `t72` with exit 7, completes `t73`, and removes `t74`; phase 03 resumes `t71`, phase 04 completes it. Expected activity counts: 0 → 3 → 3 → 4 |
 | `artifacts` | local `t81` has real private Report/Review/Brief files with `SHOOT_ARTIFACTS=1`; local `t82` has none; `build-box/t83` is remote. `review-001.md` is newer by mtime than the lexical decoy `review-999.md` |
@@ -484,7 +485,14 @@ phase rather than consuming a transition early. The private copy also
 contains cart/checkout datasets for scoped observations; the source fixture
 never changes during a test.
 
-- `activity-events` asserts the old finished terminal establishes a baseline
+- `default-open-filter`, `needs-empty-line`, `needs-stale-empty` and
+  `card-no-empty-facts` cover the opening filter: a first look lands on Needs
+  you when blocked and errored rows exist, and the working row is not listed; a
+  filter the person chose survives a plugin reload; with nothing needing you the
+  console opens on All and Needs you says so in one line; a stale cached list
+  says it may be out of date; and the selected card omits an unreported model
+  and a missing parent while keeping a real parent, model and child count.
+| `activity-events` asserts the old finished terminal establishes a baseline
   with no event; blocked, done and a **nonselected finish with exit 7** are
   recorded even while `h` hides finished rows. A disappeared terminal never
   becomes a guessed finish. Repeating/resuming snapshots does not add events;
