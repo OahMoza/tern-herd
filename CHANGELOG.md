@@ -7,6 +7,10 @@ in the same commit; see [AGENTS.md](AGENTS.md#releases).
 
 ## [Unreleased]
 
+### Changed
+
+- A first look at the console now always opens on **Needs you**. When nothing in the current run scope is blocked or errored it stays there and says so in one muted line, instead of falling back to All; a filter the person picks is still saved and restored.
+
 ## [0.4.0] - 2026-12-18
 
 ### Changed

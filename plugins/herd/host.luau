@@ -87,9 +87,9 @@ local MIN_LOG_LINES = 6
 
 local FILTERS = { "all", "needs", "working", "done" }
 -- A console that has never had a filter chosen opens on what needs the
--- person; when nothing does, it opens on everything rather than an empty list.
+-- person and stays there; when nothing does, it says so rather than quietly
+-- switching to everything. A filter the person picked is saved and restored.
 local OPEN_FILTER = "needs"
-local OPEN_FALLBACK = "all"
 local FILTER_LABEL: { [string]: string } = {
 	all = "All",
 	needs = "Needs you",
@@ -181,9 +181,6 @@ type State = {
 	problem: Problem?,
 	timer: TimerHandle?,
 	filter: string,
-	-- No filter chosen yet: the first list decides between OPEN_FILTER and
-	-- OPEN_FALLBACK. A saved filter clears it, so a reload keeps the choice.
-	open_filter: boolean,
 	subtree: string?,
 	finished: boolean,
 	muted: boolean,
@@ -901,21 +898,6 @@ local function present(state: State)
 	end
 	state.terms, state.by_addr, state.kids = terms, by, kids
 	state.hidden = hidden
-	-- The first list decides where a console with no chosen filter opens: on
-	-- what needs the person, or on everything when nothing does. Scoped like
-	-- the table, so a focused subtree is judged by its own terminals.
-	if state.open_filter then
-		state.open_filter = false
-		local scope = subtree_scope(state)
-		local needs = false
-		for _, t in terms do
-			if (scope == nil or scope[t.address]) and matches(OPEN_FILTER, t) then
-				needs = true
-				break
-			end
-		end
-		state.filter = if needs then OPEN_FILTER else OPEN_FALLBACK
-	end
 	local root = state.subtree
 	if root and not by[root] then
 		state.subtree = nil
@@ -2553,8 +2535,7 @@ tern.block.define("herd", {
 			last_stdout = nil,
 			problem = nil,
 			timer = nil,
-			filter = if filter then filter else OPEN_FALLBACK,
-			open_filter = filter == nil,
+			filter = if filter then filter else OPEN_FILTER,
 			subtree = str(s.subtree),
 			finished = s.finished == true,
 			muted = s.muted == true,

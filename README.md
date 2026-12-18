@@ -10,7 +10,7 @@ Watch and steer [herdr-core](https://herdr.dev) terminals and coding agents from
 ## What it adds
 
 - A parent–child tree of terminals, with agent, status, turn counter and worktree.
-- **All**, **Needs you**, **Working** and **Done** filters — a first look opens on **Needs you** when something is blocked or errored — plus subtree focus and finished terminals.
+- **All**, **Needs you**, **Working** and **Done** filters — a first look opens on **Needs you** — plus subtree focus and finished terminals.
 - A run picker with remembered labels: switch scopes without reopening the console.
 - Next/previous needs-you navigation from any tab, with console focus and no automatic attach.
 - An Activity inbox with shared unread badges, observed transition history and scope-aware Mark read/Clear.

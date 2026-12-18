@@ -58,14 +58,13 @@ Views):
   long ago it went away.
 - **Filter tabs**: All, Needs you (blocked, error), Working, Done (done,
   idle, finished). `1`–`4` or Tab/⇧Tab switch them. A console that has never
-  had a filter chosen opens on **Needs you** when anything in the current
-  scope is blocked or errored, and on **All** when nothing is; a filter the
-  person picks is saved and restored on reload, so the opening choice is only
-  for a first look. These are two different first screens: when nothing needs
-  you the console opens on **All**, and the good-news line below appears only
-  once Needs you is chosen. That line is one muted sentence instead of an
-  empty table, and on a stale list it says the cached list may be out of date
-  rather than claiming nothing needs attention.
+  had a filter chosen opens on **Needs you**, whether or not anything in the
+  current scope is blocked or errored; a filter the person picks is saved and
+  restored on reload, so the opening choice is only for a first look. When
+  nothing needs you, Needs you stays put and says so in one muted line instead
+  of an empty table or a silent switch to All. That line is one muted sentence,
+  and on a stale list it says the cached list may be out of date rather than
+  claiming nothing needs attention.
 - **The table**, full width, parents before their children with `├─ └─ │`
   connectors. Within a filter the tree is built from what the filter shows:
   a terminal whose parent is filtered out becomes a root.

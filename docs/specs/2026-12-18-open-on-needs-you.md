@@ -1,7 +1,6 @@
-<!-- Spec. Status: ready-for-agent. Published here because Issues are disabled on this fork. -->
-<!-- Superseded during implementation: the opening filter falls back to All when nothing needs
-     attention, instead of staying on Needs you. The tickets' acceptance criteria and the shipped
-     code, changelog and guides follow the fallback. -->
+<!-- Spec. Status: shipped. Published here because Issues are disabled on this fork. -->
+<!-- The first implementation fell back to All when nothing needed attention; that was reversed,
+     and the console now stays on Needs you, matching the Solution below. -->
 
 # Herd console: open on what needs you, drop empty card facts
 

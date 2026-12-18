@@ -34,8 +34,8 @@ flowchart LR
 2. **List** — `refresh(state)` → `ls --json --all` (+ `--label run=…`) → `parse` decodes
    `terminals`/`machines`/`hidden_finished` into `common.Term` (`common.luau`).
 3. **Merge** — `apply` records `seen`/`observed`, calls `activity.observe`, then `present`,
-   `announce`, `sync_activity`. `present` also decides a first look's filter (`OPEN_FILTER` /
-   `OPEN_FALLBACK`, `open_filter`) and rebuilds the rows.
+   `announce`, `sync_activity`. `init` opens a first look on `OPEN_FILTER` (Needs you) unless a
+   saved filter is restored; `present` rebuilds the rows.
 4. **Render** — `view` returns `{main, dock}`; the root node carries **inert** props
    (`herd_requests`, `herd_generation`, `herd_selection`, `herd_cursor`, `herd_hc`, `herd_viewer`,
    `herd_viewer_owner`, `herd_artifacts`, `herd_summary`) — never URLs or open effects.

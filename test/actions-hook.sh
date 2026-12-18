@@ -171,6 +171,7 @@ activity_phase() {
 }
 activity_baseline() {
   [ -f "$T/fixture/phases/01.json" ] && [ ! -d "$T/fixture/seq" ]
+  all_rows
   check_lua "${probe}activity_primary = p"
   wait_activity 0 0
   wait_cursor t71 activity_primary
@@ -250,6 +251,7 @@ all_rows() {
 # no registry result, grant, acknowledgement or layout response is mocked.
 viewer_root='local root = cx.session:surface(viewer_source,{root="main",depth=0,nodes=1}).main; '
 viewer_initialize() {
+  all_rows
   check_lua "${probe}viewer_source = p; assert(root.p.herd_cursor == 't44' and #q == 0)"
 }
 viewer_press() {
@@ -382,6 +384,7 @@ artifact_initialize() {
   case "${KVFILE:?}" in "$T"/*) ;; *) return 1 ;; esac
   jq -e --arg fake "$T/bin/hc" '.hc_path == $fake' "$KVFILE" >/dev/null
   grep -q '^ls --json' "$T/state/invocations.log"
+  all_rows
   check_lua "${probe}artifact_source = p; assert(root.p.herd_cursor == 't81')"
   artifact_wait t81 3
   local base
@@ -673,6 +676,10 @@ case "$ACTION_CASE" in
     echo 'artifacts: a held real GNU find completes only after selection changes; its stale paths never replace the missing-file selection or open a document'
     ;;
   watch|doubleclick|attach|watch-unfocused|doubleclick-unfocused)
+    # The console's own default is Needs you; these cases act on the first row.
+    # Wait for the selection to render so the double-click selector has a row.
+    all_rows
+    wait_cursor t44
     before=$(ctl state | jq '[.tabs[].panes] | add')
     limit=400; steps=12
     if [[ "$ACTION_CASE" = *-unfocused ]]; then limit=2400; steps=52; fi
@@ -920,6 +927,7 @@ case "$ACTION_CASE" in
     echo 'viewer layout: native p/d/z and production Float/Dock/Park controls change real pane flags; Watch unparks the same running pane with one attach'
     ;;
   send)
+    all_rows
     ctl key s >/dev/null
     wait_text 'Prompt for spam-192'
     ctl type '"Check the cart totals."' >/dev/null
@@ -930,6 +938,7 @@ case "$ACTION_CASE" in
     echo 'send: confirmed prompt reached fake hc only'
     ;;
   interrupt)
+    all_rows
     ctl key x >/dev/null
     wait_text 'Press the stop key in spam-192'
     ctl key Enter >/dev/null
@@ -937,6 +946,7 @@ case "$ACTION_CASE" in
     echo 'interrupt: confirmed action reached fake hc only'
     ;;
   worktree)
+    all_rows
     ctl key w >/dev/null
     found=""
     for _ in {1..40}; do
@@ -950,6 +960,7 @@ case "$ACTION_CASE" in
     echo 'worktree: private fixture repository opened in a git block'
     ;;
   arbitration|abandoned|reload)
+    all_rows
     ctl key Enter >/dev/null
     sleep 0.1
     # No consumer runs in these cases. Exercise the real serial host, not a
@@ -1640,8 +1651,8 @@ case "$ACTION_CASE" in
     echo 'scope summary: two simultaneous Herd roots keep independent scope counts'
     ;;
   default-open-filter)
-    # First open with no saved filter: with blocked and errored terminals in
-    # scope, the console lands on Needs you and the working row is not listed.
+    # First open with no saved filter: the console lands on Needs you, so the
+    # working row is not listed while the blocked and errored ones are.
     wait_scope "" 1 1 1
     [ "$(active_filter_tab)" = "Needs you" ] || {
       echo "default open filter: the active tab is '$(active_filter_tab)', not Needs you" >&2
@@ -1670,7 +1681,7 @@ case "$ACTION_CASE" in
       echo "the chosen filter did not survive the fixture re-point" >&2
       exit 1
     }
-    echo 'default open filter: lands on Needs you when something needs you; a chosen filter holds'
+    echo 'default open filter: a first look lands on Needs you; a chosen filter holds'
     ;;
   needs-stale-rows)
     # A stale list keeps the last good blocked rows rather than reporting no news.
@@ -1688,38 +1699,36 @@ case "$ACTION_CASE" in
     echo 'needs stale rows: a failing hc keeps the last good blocked rows and marks the list stale'
     ;;
   needs-empty-line)
-    # Nothing needs you in this fixture, so first open stays on All.
-    wait_text 'spam-192'
-    [ "$(active_filter_tab)" = "All" ] || {
-      echo "the fallback tab is '$(active_filter_tab)', not All" >&2
-      exit 1
-    }
-    # Choosing Needs you says so in one line and does not trap the person.
-    ctl key 2 >/dev/null
+    # Nothing needs you in this fixture, and a first look still opens on Needs
+    # you: one muted line says so instead of quietly falling back to All.
     wait_text 'Nothing needs you right now.'
     [ "$(active_filter_tab)" = "Needs you" ] || {
-      echo "the empty Needs you view left the tab '$(active_filter_tab)'" >&2
+      echo "the empty first open left the tab '$(active_filter_tab)', not Needs you" >&2
       exit 1
     }
+    # Choosing All brings the rows back.
     all_filter
     wait_text 'spam-192'
-    echo 'needs empty: All is the fallback when nothing needs you; Needs you says so in one line and returns'
+    [ "$(active_filter_tab)" = "All" ] || {
+      echo "the chosen All filter left the tab '$(active_filter_tab)'" >&2
+      exit 1
+    }
+    echo 'needs empty: a first look with nothing needing you stays on Needs you and says so; All returns the rows'
     ;;
   needs-stale-empty)
-    # A console whose hc stops answering keeps its last good rows and says the
-    # list is stale rather than claiming nothing needs attention.
-    wait_text 'b1-cart'
+    # A console whose hc stops answering keeps its cached answer and says the
+    # list is stale rather than claiming nothing needs attention. The default
+    # view is already Needs you, so the empty line is what gains the stale note.
     for _ in {1..40}; do
       pump
       ctl tree | grep -q 'stale,' && break
     done
     ctl tree | grep -q 'stale,' || { echo 'the head never reported a stale list' >&2; exit 1; }
-    ctl key 2 >/dev/null
-    wait_text 'Nothing needs you right now in the cached list; it may be out of date.'
     [ "$(active_filter_tab)" = "Needs you" ] || {
-      echo "the stale empty Needs you view left the tab '$(active_filter_tab)'" >&2
+      echo "the stale empty view left the tab '$(active_filter_tab)', not Needs you" >&2
       exit 1
     }
+    wait_text 'Nothing needs you right now in the cached list; it may be out of date.'
     echo 'needs stale: a failing hc keeps the cached list and says so instead of claiming no news'
     ;;
   card-no-empty-facts)
@@ -1747,6 +1756,7 @@ case "$ACTION_CASE" in
     echo 'card facts: an unknown model and a missing parent are not drawn; real ones are'
     ;;
   expire)
+    all_rows
     ctl key Enter >/dev/null
     sleep 5.2
     ctl tree | grep -q 'No Herd window completed watch'
