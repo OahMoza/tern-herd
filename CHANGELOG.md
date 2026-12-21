@@ -7,6 +7,8 @@ in the same commit; see [AGENTS.md](AGENTS.md#releases).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
 ### Changed
 
 - A first look at the console now always opens on **Needs you**. When nothing in the current run scope is blocked or errored it stays there and says so in one muted line, instead of falling back to All; a filter the person picks is still saved and restored.
@@ -71,7 +73,8 @@ First public release.
 - An isolated headless screenshot harness with a fake `hc` and fictional fixtures for normal,
   empty, error, deep-tree, transition, degraded and remote-machine states.
 
-[Unreleased]: https://github.com/DarkoKuzmanovic/tern-herd/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/DarkoKuzmanovic/tern-herd/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/DarkoKuzmanovic/tern-herd/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/DarkoKuzmanovic/tern-herd/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/DarkoKuzmanovic/tern-herd/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/DarkoKuzmanovic/tern-herd/compare/v0.2.1...v0.2.2

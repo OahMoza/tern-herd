@@ -65,7 +65,7 @@ tern plugin link plugins/herd
 tern plugin list --json
 ```
 
-Expect Herd `0.4.0`, `status: "ready"` and `problems: []`. Linking uses the files in place; each save hot-reloads the live plugin. After updating the checkout:
+Expect Herd `0.5.0`, `status: "ready"` and `problems: []`. Linking uses the files in place; each save hot-reloads the live plugin. After updating the checkout:
 
 ```sh
 tern plugin reload herd

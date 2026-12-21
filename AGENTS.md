@@ -12,7 +12,7 @@ keep it true when how things work changes. `CLAUDE.md` is `@AGENTS.md`.
   segment, and guarded Watch/Attach/Send/Interrupt/artifact actions.
 - **Shape**: two Luau halves plus leaf modules, no dependencies, no build step. Host half polls and
   owns state; window half renders and owns splits/dialogs.
-- **Current version**: `0.4.0` (`plugins/herd/plugin.toml`). Requirements: Tern 0.9.12+, `hc`
+- **Current version**: `0.5.0` (`plugins/herd/plugin.toml`). Requirements: Tern 0.9.12+, `hc`
   0.1.18+; Linux tested, macOS untested.
 
 ## Architecture & Data Flow
